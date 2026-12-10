@@ -19,12 +19,13 @@ import { comPromocao, promocoesDeHoje, promocoesFuturas } from '../../lib/pedido
 import '../../styles/vitrine.css'
 
 const MODOS = [['delivery', 'Delivery', 'moto'], ['retirada', 'Retirar', 'loja'], ['mesa', 'Na mesa', 'mesa']]
-const mesaQr = new URLSearchParams(window.location.search).get('mesa')
+// O QR colado nas mesas abre o cardápio já no modo "Na mesa" (link com ?mesa).
+const mesaQr = new URLSearchParams(window.location.search).has('mesa')
 const enderecoCurto = LOJA.endereco.split(',').slice(0, 2).join(',')
 
 function detalheDoModo(modo, bairros) {
   if (modo === 'delivery') return bairros.length ? 'Taxa de entrega conforme o bairro · pague na entrega ou por Pix' : 'Entrega indisponível no momento'
-  if (modo === 'mesa') return mesaQr ? `Mesa ${mesaQr} · pague no caixa e retire no balcão` : 'Pague no caixa e retire no balcão com a senha'
+  if (modo === 'mesa') return 'Pague no caixa e retire no balcão com a senha'
   return `Retire no balcão · ${enderecoCurto}`
 }
 
@@ -216,7 +217,6 @@ export default function Vitrine() {
         aoFechar={() => setCheckout(false)}
         carrinho={carrinho}
         modo={modo}
-        mesaQr={mesaQr}
         bairros={bairros}
         cozinhaAberta={cozinhaAberta}
       />

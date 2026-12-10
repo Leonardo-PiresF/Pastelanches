@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ETAPAS, LOJA, MOTIVOS_RECUSA } from '../../lib/config.js'
-import { brl, mensagemCliente, mensagemMotoboy, nomeItem, notaPedido, quando, tituloPedido } from '../../lib/formato.js'
+import { brl, senhaDe, mensagemCliente, mensagemMotoboy, nomeItem, notaPedido, quando, tituloPedido } from '../../lib/formato.js'
 import { horaDe } from '../../lib/tempo.js'
 import { abrirWhatsApp, compartilharWhatsApp } from '../../lib/whatsapp.js'
 import { imprimirPedido } from '../../lib/impressao.js'
@@ -68,9 +68,9 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
   }
 
   return (
-    <article className={`cartao-pedido status-${p.status}`} aria-label={`Senha ${p.senha}`}>
+    <article className={`cartao-pedido status-${p.status}`} aria-label={`Senha ${senhaDe(p)}`}>
       <header>
-        <span className="senha-mini">{p.senha}</span>
+        <span className="senha-mini">{senhaDe(p)}</span>
         <div className="cartao-pedido-titulo">
           <b>{tituloPedido(p)} · {p.cliente.nome}</b>
           <small>

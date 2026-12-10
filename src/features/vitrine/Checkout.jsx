@@ -19,12 +19,11 @@ function lerCliente() {
   }
 }
 
-export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bairros, cozinhaAberta }) {
+export default function Checkout({ aberto, aoFechar, carrinho, modo, bairros, cozinhaAberta }) {
   const salvo = lerCliente()
   const [f, setF] = useState({
     nome: salvo.nome ?? '',
     telefone: salvo.telefone ?? '',
-    mesa: mesaQr ?? '',
     bairro: salvo.bairro ?? '',
     endereco: salvo.endereco ?? '',
     pagamento: 'Pix',
@@ -41,7 +40,6 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bai
 
   function validar() {
     if (!f.nome.trim()) return 'Diga seu nome para chamarmos a senha.'
-    if (modo === 'mesa' && !f.mesa) return 'Qual o número da mesa?'
     if (somenteDigitos(f.telefone).length < 10) return 'Informe seu WhatsApp com DDD. A loja avisa por lá quando ficar pronto.'
     if (modo === 'delivery' && !f.bairro) return 'Escolha o bairro.'
     if (modo === 'delivery' && f.endereco.trim().length < 6) return 'Informe rua, número e um ponto de referência.'
@@ -50,7 +48,6 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bai
 
   const montar = () => ({
     tipo: modo,
-    mesa: modo === 'mesa' ? Number(f.mesa) : null,
     cliente: { nome: f.nome.trim(), telefone: f.telefone },
     entrega: modo === 'delivery'
       ? { bairro: f.bairro, endereco: f.endereco.trim(), pagamento: f.pagamento, troco: f.pagamento === 'Dinheiro' ? f.troco.trim() : null }
@@ -118,9 +115,6 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bai
       <form id="form-checkout" className="formulario" onSubmit={enviar} noValidate>
         <h3 className="checkout-secao">{modo === 'delivery' ? 'Entrega' : 'Seus dados'}</h3>
         <label>Seu nome<input value={f.nome} onChange={mudar('nome')} autoComplete="given-name" maxLength={60} /></label>
-        {modo === 'mesa' && !mesaQr && (
-          <label>Número da mesa<input inputMode="numeric" value={f.mesa} onChange={(e) => setF({ ...f, mesa: somenteDigitos(e.target.value).slice(0, 3) })} /></label>
-        )}
         <label>WhatsApp<input type="tel" inputMode="tel" autoComplete="tel-national" value={f.telefone} onChange={(e) => setF({ ...f, telefone: mascaraTelefone(e.target.value) })} placeholder="(75) 9 0000-0000" /></label>
         {modo === 'delivery' && (
           <>

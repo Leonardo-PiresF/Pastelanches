@@ -141,6 +141,15 @@ declare
   v_retirada timestamptz;
   v_forno boolean := false;
 begin
+  -- Privacidade: pedidos com mais de 6 meses perdem nome, WhatsApp, endereço e observação.
+  -- Ficam itens, valores, tipo e bairro, que é o que o painel de vendas usa.
+  update pedidos set
+    cliente = '{"nome": "Cliente"}'::jsonb,
+    entrega = case when entrega is null then null
+                   else jsonb_build_object('bairro', entrega->>'bairro', 'pagamento', entrega->>'pagamento') end,
+    observacoes = null
+  where criado_em < now() - interval '6 months' and cliente ? 'telefone';
+
   if v_tipo not in ('mesa', 'delivery', 'retirada', 'encomenda') then
     raise exception 'tipo de pedido inválido';
   end if;
@@ -227,7 +236,7 @@ begin
   insert into pedidos (codigo, senha, tipo, mesa, cliente, entrega, itens, totais, retirada_em, observacoes)
   values (
     v_codigo, v_senha, v_tipo,
-    case when v_tipo = 'mesa' then (p->>'mesa')::int end,
+    null,  -- mesas sem numeração: o cliente retira no balcão pela senha
     jsonb_build_object('nome', left(p->'cliente'->>'nome', 60), 'telefone', left(p->'cliente'->>'telefone', 20)),
     case when v_tipo = 'delivery' then jsonb_build_object(
       'bairro', p->'entrega'->>'bairro',

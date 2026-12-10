@@ -6,6 +6,7 @@ import Cardapio from './Cardapio.jsx'
 import Promocoes from './Promocoes.jsx'
 import Agenda from './Agenda.jsx'
 import Loja from './Loja.jsx'
+import Vendas from './Vendas.jsx'
 import { liberarSom, somLiberado, tocarAviso, usePedidos } from './usePedidos.js'
 import { useCatalogo } from '../../hooks/useCatalogo.js'
 import { Carregando, Erro } from '../../components/Estado.jsx'
@@ -17,6 +18,7 @@ import '../../styles/painel.css'
 const NOME_ABA = {
   pedidos: 'Pedidos',
   encomendas: 'Encomendas',
+  vendas: 'Vendas',
   cardapio: 'Cardápio e preços',
   promocoes: 'Promoções',
   agenda: 'Agenda',
@@ -93,6 +95,8 @@ function Area({ aba, papel, aoSair }) {
     else conteudo = aba === 'pedidos'
       ? <Fila pedidos={pedidos} aoAtualizar={aoAtualizar} cozinha={cozinha} motoboys={motoboys} />
       : <Encomendas pedidos={pedidos} aoAtualizar={aoAtualizar} cozinha={cozinha} motoboys={motoboys} />
+  } else if (aba === 'vendas') {
+    conteudo = <Vendas />
   } else if (catalogo.erro && !catalogo.dados) {
     conteudo = <Erro texto={catalogo.erro} aoTentar={catalogo.recarregar} />
   } else if (catalogo.carregando) {

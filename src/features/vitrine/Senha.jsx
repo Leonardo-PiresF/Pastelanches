@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Pix from './Pix.jsx'
 import { Carregando, Erro } from '../../components/Estado.jsx'
 import { ETAPAS, LOJA } from '../../lib/config.js'
-import { brl, nomeItem, quando, tituloPedido } from '../../lib/formato.js'
+import { brl, nomeItem, quando, senhaDe, tituloPedido } from '../../lib/formato.js'
 import { statusPedido } from '../../lib/db.js'
 import '../../styles/vitrine.css'
 
@@ -91,7 +91,7 @@ export default function Senha({ codigo }) {
 
       <section className={`senha-card ${p.status === 'recusado' ? 'recusado' : ''}`} aria-live="polite">
         <span className="rotulo">{tituloPedido(p)} · Sua senha</span>
-        <b className="senha-numero">{p.senha}</b>
+        <b className="senha-numero">{senhaDe(p)}</b>
         <p>{instrucao(p)}</p>
         {p.status !== 'recusado' && (
           <ol className="andamento" aria-label="Andamento">

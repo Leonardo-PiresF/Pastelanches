@@ -26,7 +26,10 @@ export function quando(iso) {
 
 export const TIPO = { mesa: 'Mesa', delivery: 'Delivery', retirada: 'Retirada', encomenda: 'Encomenda' }
 
-export const tituloPedido = (p) => (p.tipo === 'mesa' && p.mesa ? `Mesa ${p.mesa}` : TIPO[p.tipo])
+export const tituloPedido = (p) => TIPO[p.tipo]
+
+// Senha sempre com 3 dígitos: 5 vira 005. Pedido ainda sem senha ("-", no plano B do WhatsApp) fica como está.
+export const senhaDe = (p) => (/^\d+$/.test(String(p.senha)) ? String(p.senha).padStart(3, '0') : String(p.senha))
 
 export const nomeItem = (it) => (it.detalhe ? `${it.nome} (${it.detalhe})` : it.nome)
 
@@ -40,7 +43,7 @@ function linhaValor(rotulo, valor) {
 // Texto em formato de nota: vai para o WhatsApp da loja (plano B da impressão)
 // e para o motoboy. Bloco monoespaçado para alinhar os valores.
 export function notaPedido(p) {
-  const L = [`*${LOJA.nome.toUpperCase()}*`, `*SENHA ${p.senha}* · ${tituloPedido(p)} · ${p.codigo}`]
+  const L = [`*${LOJA.nome.toUpperCase()}*`, `*SENHA ${senhaDe(p)}* · ${tituloPedido(p)} · ${p.codigo}`]
   if (p.criado_em) L.push(quando(p.criado_em))
   L.push('', `*${p.cliente.nome}*`)
   if (p.cliente.telefone) L.push(p.cliente.telefone)
@@ -68,7 +71,7 @@ export function mensagemMotoboy(p) {
     ? `Dinheiro, levar troco para ${p.entrega.troco}`
     : p.entrega.pagamento
   return [
-    `*Entrega · senha ${p.senha}*`,
+    `*Entrega · senha ${senhaDe(p)}*`,
     `${p.cliente.nome} · ${p.cliente.telefone}`,
     `${p.entrega.endereco}, ${p.entrega.bairro}`,
     `Cobrar ${brl(p.totais.total)} (${pagar})`
@@ -86,9 +89,9 @@ export function mensagemCliente(p) {
   }
   if (p.status === 'pronto') {
     return p.tipo === 'delivery'
-      ? `${oi} Seu pedido (senha ${p.senha}) saiu para entrega.`
-      : `${oi} Seu pedido (senha ${p.senha}) está pronto. Pode retirar no balcão.`
+      ? `${oi} Seu pedido (senha ${senhaDe(p)}) saiu para entrega.`
+      : `${oi} Seu pedido (senha ${senhaDe(p)}) está pronto. Pode retirar no balcão.`
   }
-  if (p.status === 'novo') return `${oi} Recebemos seu pedido (senha ${p.senha}).`
-  return `${oi} Seu pedido (senha ${p.senha}) já está em produção.`
+  if (p.status === 'novo') return `${oi} Recebemos seu pedido (senha ${senhaDe(p)}).`
+  return `${oi} Seu pedido (senha ${senhaDe(p)}) já está em produção.`
 }

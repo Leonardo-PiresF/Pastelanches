@@ -4,7 +4,7 @@
 export const PAPEIS = {
   gerente: {
     nome: 'Gerente',
-    abas: ['pedidos', 'encomendas', 'cardapio', 'promocoes', 'agenda', 'loja'],
+    abas: ['pedidos', 'encomendas', 'vendas', 'cardapio', 'promocoes', 'agenda', 'loja'],
     tipos: null
   },
   delivery: {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import Icone from '../../components/Icone.jsx'
 import { LOJA } from '../../lib/config.js'
-import { brl, linkWhatsApp } from '../../lib/formato.js'
+import { brl, linkWhatsApp, senhaDe } from '../../lib/formato.js'
 import { codigoPix } from '../../lib/pix.js'
 
 // Pagamento por Pix depois do pedido: QR para quem está em outro aparelho,
@@ -26,7 +26,7 @@ export default function Pix({ pedido: p, codigo }) {
     }
   }
 
-  const comprovante = `Olá! Segue o comprovante do Pix do pedido ${codigo} (senha ${p.senha}), no valor de ${brl(p.totais.total)}.`
+  const comprovante = `Olá! Segue o comprovante do Pix do pedido ${codigo} (senha ${senhaDe(p)}), no valor de ${brl(p.totais.total)}.`
 
   return (
     <section className="pix" aria-labelledby="titulo-pix">

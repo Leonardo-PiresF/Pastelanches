@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LOJA } from '../../lib/config.js'
 import { buscarPedido } from '../../lib/db.js'
-import { brl, nomeItem, quando, tituloPedido } from '../../lib/formato.js'
+import { brl, nomeItem, quando, senhaDe, tituloPedido } from '../../lib/formato.js'
 import '../../styles/cupom.css'
 
 // Cupom de 80mm. Dentro do painel, roda num iframe escondido e imprime sozinho.
@@ -41,7 +41,7 @@ export default function Cupom({ codigo, cozinha = false }) {
           <b>{LOJA.nome}</b>
           <span>WhatsApp {LOJA.whatsappExibicao}</span>
         </header>
-        <p className="cupom-senha">SENHA {p.senha}</p>
+        <p className="cupom-senha">SENHA {senhaDe(p)}</p>
         <p className="cupom-tipo">{cozinha ? 'PREPARO · ' : ''}{tituloPedido(p).toUpperCase()}</p>
         <p>{p.codigo} · {quando(p.criado_em)}</p>
         <hr />

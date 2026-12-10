@@ -173,7 +173,7 @@ function criarPedidoDemo(p) {
     senha,
     tipo: p.tipo,
     status: 'novo',
-    mesa: p.tipo === 'mesa' ? Number(p.mesa) || null : null,
+    mesa: null,
     cliente: p.cliente,
     entrega: p.tipo === 'delivery' ? p.entrega : null,
     itens,
@@ -229,6 +229,23 @@ export async function listarPedidos() {
     .or(`criado_em.gte.${desde},retirada_em.gte.${desde}`)
     .order('criado_em', { ascending: false })
     .limit(500)
+  falhou(error)
+  return data
+}
+
+// Vendas de um intervalo de dias (inclusive), para o painel de vendas do gerente.
+// Só as colunas que entram na conta; nada de dado de cliente.
+export async function listarVendas(de, ate) {
+  const ini = momento(de, '00:00').toISOString()
+  const fim = momento(somarDias(ate, 1), '00:00').toISOString()
+  if (modoDemo) return lerDemo().pedidos.filter((p) => p.criado_em >= ini && p.criado_em < fim)
+  const { data, error } = await supabase
+    .from('pedidos')
+    .select('tipo, status, itens, totais, entrega, criado_em, motivo_recusa')
+    .gte('criado_em', ini)
+    .lt('criado_em', fim)
+    .order('criado_em')
+    .limit(10000)
   falhou(error)
   return data
 }
