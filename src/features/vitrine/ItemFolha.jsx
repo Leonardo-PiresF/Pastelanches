@@ -4,30 +4,49 @@ import Foto from '../../components/Foto.jsx'
 import Icone from '../../components/Icone.jsx'
 import Stepper from '../../components/Stepper.jsx'
 import { brl } from '../../lib/formato.js'
-import { precoDe, precoInicial } from '../../lib/pedido.js'
+import { precoDe, precoInicial, precoInicialOriginal } from '../../lib/pedido.js'
 import { itemDePromocao, itemDeProduto } from './item.js'
 
-// Grupo de escolha no padrão dos apps de delivery: faixa com o título e a regra, opções em linha com rádio.
-function Grupo({ titulo, nome, opcoes, valor, aoEscolher, obrigatorio, descricoes }) {
+// Grupo de escolha no padrão dos apps de delivery: faixa com o título e a regra, opções em linha.
+// max 1 vira rádio; max maior vira caixa de marcar, travando as outras ao chegar no limite.
+function Grupo({ titulo, nome, opcoes, valor, aoEscolher, obrigatorio, descricoes, max = 1 }) {
+  const multipla = max > 1
+  const marcados = multipla ? valor : valor ? [valor] : []
+  const regra = multipla ? `Escolha até ${max} opções` : 'Escolha 1 opção'
+
+  function alternar(opcao) {
+    if (!multipla) return aoEscolher(opcao)
+    aoEscolher(marcados.includes(opcao) ? marcados.filter((x) => x !== opcao) : [...marcados, opcao])
+  }
+
   return (
     <fieldset className="grupo-opcoes">
       <legend>
         <span>
           <b>{titulo}</b>
-          <small>Escolha 1 opção</small>
+          <small>{multipla && marcados.length ? `${marcados.length} de ${max} escolhidos` : regra}</small>
         </span>
-        {obrigatorio && <span className={`selo-regra ${valor ? 'ok' : ''}`}>{valor ? 'Pronto' : 'Obrigatório'}</span>}
+        {obrigatorio && <span className={`selo-regra ${marcados.length ? 'ok' : ''}`}>{marcados.length ? 'Pronto' : 'Obrigatório'}</span>}
       </legend>
-      {opcoes.map((o) => (
-        <label key={o.nome} className="opcao-linha">
-          <span>
-            {o.nome}
-            {descricoes?.[o.nome] && <small>{descricoes[o.nome]}</small>}
-          </span>
-          {o.preco !== undefined && <span className="preco">{brl(o.preco)}</span>}
-          <input type="radio" name={nome} checked={valor === o.nome} onChange={() => aoEscolher(o.nome)} />
-        </label>
-      ))}
+      {opcoes.map((o) => {
+        const marcado = marcados.includes(o.nome)
+        return (
+          <label key={o.nome} className="opcao-linha">
+            <span>
+              {o.nome}
+              {descricoes?.[o.nome] && <small>{descricoes[o.nome]}</small>}
+            </span>
+            {o.preco !== undefined && <span className="preco">{brl(o.preco)}</span>}
+            <input
+              type={multipla ? 'checkbox' : 'radio'}
+              name={nome}
+              checked={marcado}
+              disabled={multipla && !marcado && marcados.length >= max}
+              onChange={() => alternar(o.nome)}
+            />
+          </label>
+        )
+      })}
     </fieldset>
   )
 }
@@ -37,7 +56,8 @@ function Conteudo({ alvo, aoAdicionar, aoFechar }) {
   const base = produto ?? promocao
   const nome = base.nome ?? base.titulo
   const [tamanho, setTamanho] = useState(produto?.tamanhos?.[0]?.nome ?? null)
-  const [sabor, setSabor] = useState(null)
+  const multipla = (base.sabores?.max ?? 1) > 1
+  const [sabor, setSabor] = useState(multipla ? [] : null)
   const [obs, setObs] = useState('')
   const [qtd, setQtd] = useState(1)
   const [aviso, setAviso] = useState('')
@@ -47,10 +67,11 @@ function Conteudo({ alvo, aoAdicionar, aoFechar }) {
   const opcoes = base.sabores
 
   function adicionar() {
-    if (opcoes && !sabor) return setAviso(`Escolha ${opcoes.rotulo.toLowerCase()} para continuar.`)
+    const escolhido = multipla ? sabor.join(opcoes.max === 2 ? ' / ' : ', ') : sabor
+    if (opcoes && !escolhido) return setAviso(`Escolha ${opcoes.rotulo.toLowerCase()} para continuar.`)
     const item = produto
-      ? itemDeProduto(produto, { tamanho, sabor, obs, qtd, preco })
-      : itemDePromocao(promocao, { sabor, obs, qtd })
+      ? itemDeProduto(produto, { tamanho, sabor: escolhido, obs, qtd, preco })
+      : itemDePromocao(promocao, { sabor: escolhido, obs, qtd })
     aoAdicionar(item, botao.current.getBoundingClientRect())
   }
 
@@ -64,7 +85,8 @@ function Conteudo({ alvo, aoAdicionar, aoFechar }) {
       <div className="item-folha-cabeca">
         <h2>{nome}</h2>
         {(base.descricao || base.texto) && <p>{base.descricao ?? base.texto}</p>}
-        <span className="preco">
+        <span className={`preco ${produto?.original ? 'preco-promo' : ''}`}>
+          {produto?.original && <s>{brl(precoInicialOriginal(produto))}</s>}
           {produto?.tamanhos ? `a partir de ${brl(precoInicial(produto))}` : brl(preco)}
         </span>
       </div>
@@ -78,6 +100,7 @@ function Conteudo({ alvo, aoAdicionar, aoFechar }) {
           nome="sabor"
           opcoes={opcoes.opcoes.map((nome) => ({ nome }))}
           descricoes={opcoes.descricoes}
+          max={opcoes.max}
           valor={sabor}
           aoEscolher={(s) => { setSabor(s); setAviso('') }}
           obrigatorio

@@ -45,7 +45,7 @@ function Semana({ agenda }) {
           </li>
         ))}
       </ul>
-      <div className="duas-colunas tres">
+      <div className="duas-colunas">
         <label>
           Um horário a cada
           <select value={rascunho.intervalo} onChange={mudar('intervalo')}>
@@ -56,11 +56,8 @@ function Semana({ agenda }) {
           Encomendas por horário
           <input type="number" min="1" max="20" value={rascunho.limite} onChange={mudar('limite')} />
         </label>
-        <label>
-          Antecedência mínima (horas)
-          <input type="number" min="0" max="168" value={rascunho.antecedencia} onChange={mudar('antecedencia')} />
-        </label>
       </div>
+      <p className="dica">Fritos, canudos e pastéis podem ser encomendados para o mesmo dia, com 1 hora de folga. Salgados de forno, só a partir do dia seguinte.</p>
       <div className="linha-botoes">
         <button type="button" className="botao" disabled={!alterado} onClick={salvar}>Salvar horários</button>
         <span role="status" className="dica">{estado}</span>
@@ -70,7 +67,7 @@ function Semana({ agenda }) {
 }
 
 function DatasEspeciais({ agenda, especiais }) {
-  const [nova, setNova] = useState({ data: '', tipo: 'fechado', ini: '13:00', fim: '18:00' })
+  const [nova, setNova] = useState({ data: '', tipo: 'fechado', ini: '14:00', fim: '18:00' })
   const [erro, setErro] = useState('')
   const feriados = useFeriados()
   const hoje = diaDe()

@@ -6,20 +6,21 @@
   padding: 4mm 0 8mm;
   color: #000;
   background: #fff;
-  font: 400 13px/1.35 'Courier New', ui-monospace, monospace;
+  font: 600 16px/1.4 'Courier New', ui-monospace, monospace;
 }
 .cupom header { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.cupom header b { font-size: 15px; text-transform: uppercase; }
+.cupom header b { font-size: 19px; text-transform: uppercase; }
+.cupom header span { font-size: 16px; }
 .cupom p { margin: 4px 0; }
-.cupom-senha { text-align: center; font-size: 34px; font-weight: 700; line-height: 1.1; margin-top: 8px !important; }
-.cupom-tipo { text-align: center; font-size: 18px; font-weight: 700; }
-.cupom hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+.cupom-senha { text-align: center; font-size: 46px; font-weight: 700; line-height: 1.1; margin-top: 8px !important; }
+.cupom-tipo { text-align: center; font-size: 22px; font-weight: 700; }
+.cupom hr { border: 0; border-top: 2px dashed #000; margin: 8px 0; }
 .cupom ul { list-style: none; margin: 0; padding: 0; }
-.cupom li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 3px 0; font-size: 14px; }
+.cupom li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 4px 0; font-size: 18px; }
 .cupom li span:first-child { flex: 1; }
 .cupom li em { flex-basis: 100%; font-style: normal; font-weight: 700; }
 .cupom-linha { display: flex; justify-content: space-between; }
-.cupom-total { font-size: 17px; font-weight: 700; }
+.cupom-total { font-size: 22px; font-weight: 700; }
 
 .cupom-acoes { display: flex; justify-content: center; gap: 16px; padding: 16px; font: 600 15px system-ui, sans-serif; }
 .cupom-acoes button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #DF1B2A; color: #FFFFFF; font-weight: 700; }

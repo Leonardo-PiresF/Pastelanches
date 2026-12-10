@@ -8,7 +8,7 @@ import '../../styles/cupom.css'
 // Aberto direto no navegador, mostra o botão.
 const embutido = window.self !== window.top
 
-export default function Cupom({ codigo }) {
+export default function Cupom({ codigo, cozinha = false }) {
   const [pedido, setPedido] = useState(undefined)
   const [erro, setErro] = useState('')
 
@@ -39,14 +39,14 @@ export default function Cupom({ codigo }) {
       <article className="cupom">
         <header>
           <b>{LOJA.nome}</b>
-          <span>{LOJA.telefone}</span>
+          <span>WhatsApp {LOJA.whatsappExibicao}</span>
         </header>
         <p className="cupom-senha">SENHA {p.senha}</p>
-        <p className="cupom-tipo">{tituloPedido(p).toUpperCase()}</p>
+        <p className="cupom-tipo">{cozinha ? 'PREPARO · ' : ''}{tituloPedido(p).toUpperCase()}</p>
         <p>{p.codigo} · {quando(p.criado_em)}</p>
         <hr />
-        <p><b>{p.cliente.nome}</b>{p.cliente.telefone && <><br />{p.cliente.telefone}</>}</p>
-        {p.entrega && (
+        <p><b>{p.cliente.nome}</b>{!cozinha && p.cliente.telefone && <><br />{p.cliente.telefone}</>}</p>
+        {!cozinha && p.entrega && (
           <p>
             {p.entrega.endereco}<br />
             {p.entrega.bairro}<br />
@@ -59,14 +59,18 @@ export default function Cupom({ codigo }) {
           {p.itens.map((it, i) => (
             <li key={i}>
               <span><b>{it.qtd}x</b> {nomeItem(it)}</span>
-              <span>{brl(it.preco * it.qtd)}</span>
+              {!cozinha && <span>{brl(it.preco * it.qtd)}</span>}
               {it.obs && <em>» {it.obs}</em>}
             </li>
           ))}
         </ul>
-        <hr />
-        {p.totais.taxa > 0 && <p className="cupom-linha"><span>Entrega</span><span>{brl(p.totais.taxa)}</span></p>}
-        <p className="cupom-linha cupom-total"><span>TOTAL</span><span>{brl(p.totais.total)}</span></p>
+        {!cozinha && (
+          <>
+            <hr />
+            {p.totais.taxa > 0 && <p className="cupom-linha"><span>Entrega</span><span>{brl(p.totais.taxa)}</span></p>}
+            <p className="cupom-linha cupom-total"><span>TOTAL</span><span>{brl(p.totais.total)}</span></p>
+          </>
+        )}
         {p.observacoes && <><hr /><p><b>OBS:</b> {p.observacoes}</p></>}
       </article>
     </>

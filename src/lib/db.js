@@ -7,7 +7,7 @@ import { diaDe, momento, somarDias } from './tempo.js'
 // Sem elas, roda em modo demonstração com tudo guardado no navegador.
 export const modoDemo = !temSupabase
 
-const CHAVE = 'pastelanches:demo-v3'
+const CHAVE = 'pastelanches:demo-v5'
 const EVENTO = 'pastelanches:mudou'
 
 function lerDemo() {
@@ -33,6 +33,14 @@ function gravarDemo(mudar, tabela) {
   window.localStorage.setItem(CHAVE, JSON.stringify(dados))
   window.dispatchEvent(new CustomEvent(EVENTO, { detail: tabela }))
   return dados
+}
+
+// Grava no banco ou, na demonstração, no navegador. Nos dois casos avisa a própria aba na hora:
+// o painel atualiza sem depender do tempo real chegar (ex.: ligar e desligar promoção).
+async function gravar(tabela, demo, consulta) {
+  if (modoDemo) return void gravarDemo(demo, tabela)
+  falhou((await consulta()).error)
+  window.dispatchEvent(new CustomEvent(EVENTO, { detail: tabela }))
 }
 
 function falhou(error) {
@@ -74,43 +82,63 @@ const trocarNaLista = (lista, chave, valor, novo) => {
 }
 
 export async function salvarProduto(id, campos) {
-  if (modoDemo) return void gravarDemo((d) => trocarNaLista(d.produtos, 'id', id, campos), 'produtos')
-  falhou((await supabase.from('produtos').update(campos).eq('id', id)).error)
+  return gravar('produtos', (d) => trocarNaLista(d.produtos, 'id', id, campos), () => supabase.from('produtos').update(campos).eq('id', id))
 }
 
 export async function salvarPromocao(promo) {
-  if (modoDemo) return void gravarDemo((d) => trocarNaLista(d.promocoes, 'id', promo.id, promo), 'promocoes')
-  falhou((await supabase.from('promocoes').upsert(promo)).error)
+  return gravar('promocoes', (d) => trocarNaLista(d.promocoes, 'id', promo.id, promo), () => supabase.from('promocoes').upsert(promo))
 }
 
 export async function removerPromocao(id) {
-  if (modoDemo) return void gravarDemo((d) => { d.promocoes = d.promocoes.filter((p) => p.id !== id) }, 'promocoes')
-  falhou((await supabase.from('promocoes').delete().eq('id', id)).error)
+  return gravar('promocoes', (d) => { d.promocoes = d.promocoes.filter((p) => p.id !== id) }, () => supabase.from('promocoes').delete().eq('id', id))
 }
 
 export async function salvarBairro(bairro) {
-  if (modoDemo) return void gravarDemo((d) => trocarNaLista(d.bairros, 'nome', bairro.nome, bairro), 'bairros')
-  falhou((await supabase.from('bairros').upsert(bairro)).error)
+  return gravar('bairros', (d) => trocarNaLista(d.bairros, 'nome', bairro.nome, bairro), () => supabase.from('bairros').upsert(bairro))
 }
 
 export async function removerBairro(nome) {
-  if (modoDemo) return void gravarDemo((d) => { d.bairros = d.bairros.filter((b) => b.nome !== nome) }, 'bairros')
-  falhou((await supabase.from('bairros').delete().eq('nome', nome)).error)
+  return gravar('bairros', (d) => { d.bairros = d.bairros.filter((b) => b.nome !== nome) }, () => supabase.from('bairros').delete().eq('nome', nome))
 }
 
 export async function salvarLoja(campos) {
-  if (modoDemo) return void gravarDemo((d) => { d.loja = { ...d.loja, ...campos } }, 'loja')
-  falhou((await supabase.from('loja').update(campos).eq('id', 1)).error)
+  return gravar('loja', (d) => { d.loja = { ...d.loja, ...campos } }, () => supabase.from('loja').update(campos).eq('id', 1))
 }
 
 export async function salvarDataEspecial(data) {
-  if (modoDemo) return void gravarDemo((d) => trocarNaLista(d.datas_especiais, 'data', data.data, data), 'datas_especiais')
-  falhou((await supabase.from('datas_especiais').upsert(data)).error)
+  return gravar('datas_especiais', (d) => trocarNaLista(d.datas_especiais, 'data', data.data, data), () => supabase.from('datas_especiais').upsert(data))
 }
 
 export async function removerDataEspecial(data) {
-  if (modoDemo) return void gravarDemo((d) => { d.datas_especiais = d.datas_especiais.filter((e) => e.data !== data) }, 'datas_especiais')
-  falhou((await supabase.from('datas_especiais').delete().eq('data', data)).error)
+  return gravar('datas_especiais', (d) => { d.datas_especiais = d.datas_especiais.filter((e) => e.data !== data) }, () => supabase.from('datas_especiais').delete().eq('data', data))
+}
+
+// Foto enviada pelo painel: reduzida no navegador (lado maior até 1600 px, WebP) antes de subir.
+// No banco vai para o Storage do Supabase; na demonstração fica guardada no próprio navegador.
+async function reduzirFoto(arquivo, maior = 1600) {
+  const imagem = await createImageBitmap(arquivo)
+  const escala = Math.min(1, maior / Math.max(imagem.width, imagem.height))
+  const tela = document.createElement('canvas')
+  tela.width = Math.round(imagem.width * escala)
+  tela.height = Math.round(imagem.height * escala)
+  tela.getContext('2d').drawImage(imagem, 0, 0, tela.width, tela.height)
+  return new Promise((resolver) => tela.toBlob(resolver, 'image/webp', 0.82))
+}
+
+export async function enviarFoto(arquivo, { maior } = {}) {
+  if (!arquivo.type.startsWith('image/')) throw new Error('Escolha um arquivo de imagem.')
+  const blob = await reduzirFoto(arquivo, maior)
+  if (modoDemo) {
+    return new Promise((resolver) => {
+      const leitor = new FileReader()
+      leitor.onload = () => resolver(leitor.result)
+      leitor.readAsDataURL(blob)
+    })
+  }
+  const caminho = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.webp`
+  const { error } = await supabase.storage.from('fotos').upload(caminho, blob, { contentType: 'image/webp', cacheControl: '31536000' })
+  falhou(error)
+  return supabase.storage.from('fotos').getPublicUrl(caminho).data.publicUrl
 }
 
 // ---------------------------------------------------------------
@@ -119,19 +147,21 @@ export async function removerDataEspecial(data) {
 function criarPedidoDemo(p) {
   const dados = lerDemo()
   if (!p.cliente?.nome?.trim()) throw new Error('informe o nome')
-  if (p.tipo !== 'mesa' && String(p.cliente.telefone || '').replace(/\D/g, '').length < 10) throw new Error('informe um WhatsApp válido')
+  if (String(p.cliente.telefone || '').replace(/\D/g, '').length < 10) throw new Error('informe um WhatsApp válido')
   if (p.tipo !== 'encomenda' && !dados.loja.cozinha_aberta) throw new Error('a cozinha está fechada agora')
 
   const itens = recalcularItens(p.itens, p.tipo, dados)
   let taxa = 0
   if (p.tipo === 'delivery') {
-    const bairro = dados.bairros.find((b) => b.nome === p.entrega?.bairro)
+    const bairro = dados.bairros.find((b) => b.nome === p.entrega?.bairro && b.ativo !== false)
     if (!bairro) throw new Error('bairro fora da área de entrega')
     taxa = bairro.taxa
   }
   if (p.tipo === 'encomenda') {
     const ocupados = dados.pedidos.filter((x) => x.tipo === 'encomenda' && x.status !== 'recusado' && x.retirada_em === p.retirada_em)
     if (ocupados.length >= dados.loja.agenda.limite) throw new Error('esse horário acabou de lotar, escolha outro')
+    const deForno = p.itens.some((it) => dados.produtos.find((x) => x.id === it.produto_id)?.categoria === 'forno')
+    if (deForno && diaDe(new Date(p.retirada_em)) <= diaDe()) throw new Error('salgados de forno só a partir de amanhã')
   }
 
   const hoje = diaDe()
@@ -211,11 +241,10 @@ export async function buscarPedido(codigo) {
 }
 
 export async function atualizarPedido(id, campos) {
-  if (modoDemo) return void gravarDemo((d) => trocarNaLista(d.pedidos, 'id', id, campos), 'pedidos')
-  falhou((await supabase.from('pedidos').update(campos).eq('id', id)).error)
+  return gravar('pedidos', (d) => trocarNaLista(d.pedidos, 'id', id, campos), () => supabase.from('pedidos').update(campos).eq('id', id))
 }
 
-// Avisa quando algo muda: no banco, pelo tempo real; na demonstração, entre abas.
+// Avisa quando algo muda: na própria aba na hora, no banco pelo tempo real, na demonstração entre abas.
 export function assinar(tabelas, aoMudar) {
   if (modoDemo) {
     const local = (e) => tabelas.includes(e.detail) && aoMudar(e.detail)
@@ -227,11 +256,16 @@ export function assinar(tabelas, aoMudar) {
       window.removeEventListener('storage', outraAba)
     }
   }
+  const local = (e) => tabelas.includes(e.detail) && aoMudar(e.detail)
+  window.addEventListener(EVENTO, local)
   const canal = supabase.channel(`ao-vivo-${tabelas.join('-')}-${Math.random().toString(36).slice(2)}`)
   tabelas.forEach((table) =>
     canal.on('postgres_changes', { event: '*', schema: 'public', table }, () => aoMudar(table)))
   canal.subscribe()
-  return () => supabase.removeChannel(canal)
+  return () => {
+    window.removeEventListener(EVENTO, local)
+    supabase.removeChannel(canal)
+  }
 }
 
 // ---------------------------------------------------------------
@@ -240,11 +274,11 @@ export function assinar(tabelas, aoMudar) {
 const CHAVE_SESSAO = 'pastelanches:painel'
 const SENHA_DEMO = import.meta.env.VITE_PAINEL_SENHA_DEMO || 'pastelanches'
 
-export async function entrar(email, senha) {
+export async function entrar(email, senha, papel = 'gerente') {
   if (modoDemo) {
     if (senha !== SENHA_DEMO) throw new Error('Senha incorreta')
-    window.sessionStorage.setItem(CHAVE_SESSAO, '1')
-    return { demo: true }
+    window.sessionStorage.setItem(CHAVE_SESSAO, papel)
+    return { demo: true, papel }
   }
   const { data, error } = await supabase.auth.signInWithPassword({ email, password: senha })
   if (error) throw new Error(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos' : error.message)
@@ -257,7 +291,10 @@ export async function sair() {
 }
 
 export async function sessaoAtual() {
-  if (modoDemo) return window.sessionStorage.getItem(CHAVE_SESSAO) ? { demo: true } : null
+  if (modoDemo) {
+    const papel = window.sessionStorage.getItem(CHAVE_SESSAO)
+    return papel ? { demo: true, papel: papel === '1' ? 'gerente' : papel } : null
+  }
   const { data } = await supabase.auth.getSession()
   return data.session
 }

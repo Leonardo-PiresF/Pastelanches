@@ -16,8 +16,8 @@ insert into produtos (id, catalogo, categoria, numero, nome, descricao, preco, t
 ${linhas(PRODUTOS, (p) => [texto(p.id), texto(p.catalogo), texto(p.categoria), numero(p.numero), texto(p.nome), texto(p.descricao), numero(p.preco), json(p.tamanhos), json(p.sabores), texto(p.unidade), texto(p.foto), p.destaque, p.disponivel, p.ordem])}
 on conflict (id) do nothing;
 
-insert into promocoes (id, titulo, texto, preco, foto, sabores, dias, data, ativa, ordem) values
-${linhas(PROMOCOES, (p) => [texto(p.id), texto(p.titulo), texto(p.texto), numero(p.preco), texto(p.foto), json(p.sabores), dias(p.dias), texto(p.data), p.ativa, p.ordem])}
+insert into promocoes (id, tipo, titulo, texto, preco, foto, sabores, alvo, regra, dias, data, avisar, ativa, ordem) values
+${linhas(PROMOCOES, (p) => [texto(p.id), texto(p.tipo), texto(p.titulo), texto(p.texto), numero(p.preco), texto(p.foto), json(p.sabores), json(p.alvo), json(p.regra), dias(p.dias), texto(p.data), p.avisar, p.ativa, p.ordem])}
 on conflict (id) do nothing;
 
 insert into bairros (nome, taxa) values

@@ -3,10 +3,21 @@ import Foto from '../../components/Foto.jsx'
 import Icone from '../../components/Icone.jsx'
 import { CATEGORIAS } from '../../lib/config.js'
 import { brl } from '../../lib/formato.js'
-import { precoInicial } from '../../lib/pedido.js'
+import { precoInicial, precoInicialOriginal } from '../../lib/pedido.js'
 
 const numero = (p) => String(p.numero).padStart(2, '0')
 const preco = (p) => (p.tamanhos ? `a partir de ${brl(precoInicial(p))}` : brl(p.preco))
+
+// Em promoção de preço: valor cheio riscado ao lado do novo.
+function Preco({ produto: p, curto = false }) {
+  const antes = precoInicialOriginal(p)
+  return (
+    <span className={`preco ${antes ? 'preco-promo' : ''}`}>
+      {antes && <s>{brl(antes)}</s>}
+      {curto ? brl(precoInicial(p)) : preco(p)}
+    </span>
+  )
+}
 
 const normalizar = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
@@ -38,7 +49,7 @@ function ItemLinha({ produto: p, aoEscolher }) {
         <span className="item-linha-texto">
           <b>{p.numero && <span className="numero">{numero(p)}</span>}{p.nome}</b>
           {(p.descricao || p.unidade) && <small>{[p.descricao, p.unidade].filter(Boolean).join(' · ')}</small>}
-          <span className="preco">{preco(p)}</span>
+          <Preco produto={p} />
         </span>
         <span className={`item-linha-lado ${p.foto ? 'com-foto' : ''}`}>
           {p.foto && <Foto src={p.foto} alt="" />}
@@ -71,7 +82,7 @@ export function MaisPedidos({ produtos, aoEscolher }) {
                 <span className="botao-mais" aria-hidden="true"><Icone nome="mais" tamanho={18} /></span>
               </span>
               <b>{p.nome}</b>
-              <span className="preco">{p.tamanhos ? brl(precoInicial(p)) : brl(p.preco)}</span>
+              <Preco produto={p} curto />
             </button>
           </li>
         ))}
@@ -80,7 +91,7 @@ export function MaisPedidos({ produtos, aoEscolher }) {
   )
 }
 
-export function Abas({ categorias }) {
+export function Abas({ categorias, inicio = null }) {
   const [ativa, setAtiva] = useState(categorias[0]?.id)
 
   useEffect(() => {
@@ -100,6 +111,7 @@ export function Abas({ categorias }) {
 
   return (
     <nav className="abas" aria-label="Categorias do cardápio">
+      {inicio}
       {categorias.map((c) => (
         <a key={c.id} id={`aba-${c.id}`} href={`#cat-${c.id}`} aria-current={ativa === c.id ? 'true' : undefined}
           onClick={(e) => {
@@ -124,8 +136,8 @@ export function ParaFesta({ produtos }) {
           <a className="item-linha" href={`#/encomenda/${p.categoria}`}>
             <span className="item-linha-texto">
               <b>{p.nome}</b>
-              <small>Encomenda · pacote com 25</small>
-              <span className="preco">{brl(p.preco)}</span>
+              <small>Encomenda · 25 unidades</small>
+              <Preco produto={p} />
             </span>
             <span className="item-linha-lado"><span className="botao-mais" aria-hidden="true"><Icone nome="seta" tamanho={18} /></span></span>
           </a>
@@ -140,7 +152,7 @@ export function AtalhosFesta({ categorias }) {
     <section className="categoria atalhos-festa" aria-labelledby="titulo-festa">
       <header className="categoria-topo">
         <h2 id="titulo-festa" className="titulo-secao">Para festa</h2>
-        <p className="dica">Pacotes de 25 por encomenda, com dia e horário de retirada.</p>
+        <p className="dica">Salgados de festa por encomenda: cada sabor sai com 25 unidades, e você escolhe o dia e o horário da retirada.</p>
       </header>
       <nav aria-label="Categorias de encomenda">
         {categorias.map((c) => <a key={c.id} href={`#/encomenda/${c.id}`}>{c.nome}<Icone nome="seta" tamanho={16} /></a>)}

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import Banner from '../vitrine/Banner.jsx'
+import CampoFoto from './CampoFoto.jsx'
 import { BANNER_PADRAO } from '../../data/cardapio.js'
 import { salvarLoja } from '../../lib/db.js'
 
-const paraFormulario = (b) => ({ ...b, preco: b.preco.toFixed(2).replace('.', ',') })
+const FOTO_PADRAO = '/fotos/banner-salgados.webp'
+const paraFormulario = (b) => ({ ...b, foto: b.foto ?? FOTO_PADRAO, preco: b.preco.toFixed(2).replace('.', ',') })
 const lerPreco = (texto) => Number(String(texto).replace(/\s|R\$/g, '').replace(',', '.'))
 
 // Banner das encomendas que aparece no topo do cardápio. A prévia muda enquanto a loja digita.
@@ -24,7 +26,7 @@ export default function BannerLoja({ loja }) {
     setErro('')
     setEstado('salvando')
     try {
-      await salvarLoja({ banner: { ativo: f.ativo, titulo: f.titulo.trim(), texto: f.texto.trim(), preco } })
+      await salvarLoja({ banner: { ativo: f.ativo, titulo: f.titulo.trim(), texto: f.texto.trim(), preco, foto: f.foto || FOTO_PADRAO } })
       setEstado('salvo')
     } catch (e2) {
       setErro(e2.message)
@@ -37,7 +39,7 @@ export default function BannerLoja({ loja }) {
       <h2>Banner das encomendas</h2>
       <p className="dica">Aparece no carrossel do topo do cardápio e leva o cliente para a página de encomendas. Mude o valor aqui quando o preço dos mini salgados mudar.</p>
       <div className={`banner-previa ${f.ativo ? '' : 'desligado'}`} aria-hidden="true">
-        <Banner foto="/fotos/banner-salgados.webp" rotulo="Encomendas para festa" titulo={f.titulo} texto={f.texto}
+        <Banner foto={f.foto} rotulo="Encomendas para festa" titulo={f.titulo} texto={f.texto}
           antesDoPreco="a partir de" preco={preco > 0 ? preco : 0} acao="Encomendar" />
       </div>
       <form className="formulario" onSubmit={salvar}>
@@ -46,6 +48,7 @@ export default function BannerLoja({ loja }) {
           <label>Valor "a partir de"<input value={f.preco} onChange={mudar('preco')} inputMode="decimal" placeholder="27,50" /></label>
         </div>
         <label>Texto de apoio<input value={f.texto} onChange={mudar('texto')} maxLength={90} /></label>
+        <CampoFoto comTitulo rotulo="Foto do banner" banner semFoto="Foto padrão" valor={f.foto} aoMudar={(foto) => { setF({ ...f, foto: foto || FOTO_PADRAO }); setEstado('') }} />
         <label className="chave"><input type="checkbox" checked={f.ativo} onChange={mudar('ativo')} /><span>Mostrar no cardápio</span></label>
         {erro && <p className="erro-campo" role="alert">{erro}</p>}
         <button type="submit" className="botao" disabled={estado === 'salvando'}>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import CampoPreco from './CampoPreco.jsx'
-import { CATEGORIAS, FOTOS } from '../../lib/config.js'
+import CampoFoto from './CampoFoto.jsx'
+import { CATEGORIAS } from '../../lib/config.js'
 import { salvarProduto } from '../../lib/db.js'
 
 const normalizar = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -35,14 +36,7 @@ function LinhaProduto({ produto: p, aoErro }) {
         </label>
         {p.catalogo === 'cardapio' && (
           <>
-            <select
-              aria-label={`Foto de ${p.nome}`}
-              value={p.foto ?? ''}
-              onChange={(e) => salvar(e.target.value ? { foto: e.target.value } : { foto: null, destaque: false })}
-            >
-              <option value="">Sem foto</option>
-              {FOTOS.map(([src, nome]) => <option key={src} value={src}>{nome}</option>)}
-            </select>
+            <CampoFoto rotulo={`Foto de ${p.nome}`} valor={p.foto} aoMudar={(foto) => salvar(foto ? { foto } : { foto: null, destaque: false })} />
             <label className="chave">
               <input type="checkbox" checked={p.destaque} disabled={!p.foto} onChange={(e) => salvar({ destaque: e.target.checked })} />
               <span>Destaque</span>

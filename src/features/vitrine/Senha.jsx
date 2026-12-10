@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Pix from './Pix.jsx'
 import { Carregando, Erro } from '../../components/Estado.jsx'
 import { ETAPAS, LOJA } from '../../lib/config.js'
 import { brl, nomeItem, quando, tituloPedido } from '../../lib/formato.js'
@@ -6,6 +7,27 @@ import { statusPedido } from '../../lib/db.js'
 import '../../styles/vitrine.css'
 
 const ENCERRADO = ['finalizado', 'recusado']
+
+// Aviso quando o status muda: toque curto e vibração. Só funciona com a página aberta,
+// e o navegador libera o som depois que a pessoa toca na tela pelo menos uma vez.
+function avisar() {
+  try {
+    navigator.vibrate?.([200, 100, 200])
+    const ctx = new AudioContext()
+    ;[0, 0.22].forEach((t) => {
+      const osc = ctx.createOscillator()
+      const vol = ctx.createGain()
+      osc.frequency.value = 988
+      vol.gain.setValueAtTime(0.3, ctx.currentTime + t)
+      vol.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.18)
+      osc.connect(vol).connect(ctx.destination)
+      osc.start(ctx.currentTime + t)
+      osc.stop(ctx.currentTime + t + 0.18)
+    })
+  } catch {
+    // sem som: a tela continua mostrando o andamento
+  }
+}
 
 function instrucao(p) {
   if (p.status === 'recusado') return `A loja não conseguiu atender: ${p.motivo_recusa}. Nada foi cobrado.`
@@ -23,6 +45,13 @@ function instrucao(p) {
 export default function Senha({ codigo }) {
   const [pedido, setPedido] = useState(undefined)
   const [erro, setErro] = useState('')
+  const statusAnterior = useRef(null)
+
+  useEffect(() => {
+    if (!pedido) return
+    if (statusAnterior.current && statusAnterior.current !== pedido.status) avisar()
+    statusAnterior.current = pedido.status
+  }, [pedido])
 
   useEffect(() => {
     let vivo = true
@@ -73,6 +102,9 @@ export default function Senha({ codigo }) {
         )}
       </section>
 
+      {!ENCERRADO.includes(p.status) && (
+        <p className="aviso-aberta">Deixe esta página aberta: ela toca e vibra quando o pedido mudar de etapa.</p>
+      )}
       {erro && <p className="aviso-conexao" role="status">Sem conexão. Tentando atualizar…</p>}
 
       <section className="senha-itens" aria-label="Itens do pedido">
@@ -87,6 +119,8 @@ export default function Senha({ codigo }) {
         {p.totais.taxa > 0 && <p className="linha-total"><span>Entrega</span><span>{brl(p.totais.taxa)}</span></p>}
         <p className="linha-total total"><span>Total</span><b>{brl(p.totais.total)}</b></p>
       </section>
+
+      {!ENCERRADO.includes(p.status) && <Pix pedido={p} codigo={codigo} />}
 
       {avaliar && (
         <a className="botao botao-largo avaliar" href={LOJA.linkAvaliacao} target="_blank" rel="noopener noreferrer">

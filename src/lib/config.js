@@ -7,6 +7,8 @@ export const LOJA = {
   whatsapp: '5575988297066',
   whatsappExibicao: '(75) 98829-7066',
   telefone: '(75) 3281-2556',
+  // Chave Pix (celular) e dados que vão no QR do Pix
+  pix: { chave: '+5575991790050', exibicao: '(75) 99179-0050', nome: 'PASTELANCHES VITORIA', cidade: 'PAULO AFONSO' },
   fechaAs: '22h',
   // Link "Obter mais avaliações" do Perfil da Empresa no Google.
   // PENDENTE: a loja precisa reivindicar a ficha no Google para gerar o link.
@@ -47,9 +49,9 @@ export const PAGAMENTOS = ['Pix', 'Dinheiro', 'Cartão']
 export const CATEGORIAS = {
   cardapio: [
     { id: 'pasteis', nome: 'Pastéis' },
-    { id: 'especiais', nome: 'Pastéis especiais', dica: 'Peça pelo número. Do 01 ao 37 por R$ 28, do 38 ao 54 por R$ 32.' },
+    { id: 'especiais', nome: 'Pastéis especiais', dica: 'Peça pelo número. Do 01 ao 37 por R$ 28, do 38 ao 56 por R$ 32.' },
     { id: 'salgados', nome: 'Salgados' },
-    { id: 'sanduiches', nome: 'Lanches' },
+    { id: 'sanduiches', nome: 'Sanduíches' },
     { id: 'pizzas', nome: 'Pizzas' },
     { id: 'lasanhas', nome: 'Lasanhas' },
     { id: 'bebidas', nome: 'Bebidas' },
@@ -59,17 +61,14 @@ export const CATEGORIAS = {
     { id: 'fritura', nome: 'Fritos' },
     { id: 'canudos', nome: 'Canudos' },
     { id: 'f-pasteis', nome: 'Pastéis' },
-    { id: 'empadas', nome: 'Empadas' },
-    { id: 'quiches', nome: 'Quiches' },
-    { id: 'forno', nome: 'Assados' },
-    { id: 'minipizza', nome: 'Mini pizza' }
+    { id: 'forno', nome: 'Salgados de forno', dica: 'Empadas, quiches, mini pizzas e assados. Peça com pelo menos 1 dia de antecedência.' }
   ]
 }
 
 export const ETAPAS = {
-  mesa: [['novo', 'Recebido'], ['preparo', 'No fogo'], ['pronto', 'Retire no balcão'], ['finalizado', 'Retirado']],
-  retirada: [['novo', 'Recebido'], ['preparo', 'No fogo'], ['pronto', 'Retire no balcão'], ['finalizado', 'Retirado']],
-  delivery: [['novo', 'Recebido'], ['preparo', 'No fogo'], ['pronto', 'Saiu para entrega'], ['finalizado', 'Entregue']],
+  mesa: [['novo', 'Recebido'], ['preparo', 'Em produção'], ['pronto', 'Retire no balcão'], ['finalizado', 'Retirado']],
+  retirada: [['novo', 'Recebido'], ['preparo', 'Em produção'], ['pronto', 'Retire no balcão'], ['finalizado', 'Retirado']],
+  delivery: [['novo', 'Recebido'], ['preparo', 'Em produção'], ['pronto', 'Saiu para entrega'], ['finalizado', 'Entregue']],
   encomenda: [['novo', 'Recebida'], ['aceito', 'Confirmada'], ['preparo', 'Em produção'], ['pronto', 'Pronta para retirar'], ['finalizado', 'Retirada']]
 }
 

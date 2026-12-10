@@ -562,3 +562,20 @@
   .senha-tela .senha-card { grid-column: 1; grid-row: 2 / span 4; padding: 32px; }
   .senha-numero { font-size: 160px; }
 }
+
+/* ---------- Preço em promoção ---------- */
+.preco-promo { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; color: var(--selo-escuro); }
+.preco-promo s { color: var(--apagado); font-weight: 500; font-size: .88em; }
+.linha-texto .preco { font-size: 14px; font-weight: 600; }
+
+/* ---------- Atalho de encomendas nas abas ---------- */
+.abas .aba-festa { color: var(--selo-escuro); font-weight: 700; }
+.abas .aba-festa::after { content: ' ›'; }
+
+/* ---------- Página do pedido: aviso e Pix ---------- */
+.aviso-aberta { padding: 10px 14px; border-radius: 12px; background: var(--massa); font-size: 14px; font-weight: 600; }
+.pix { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px; border: 1px solid var(--filete); border-radius: 16px; text-align: center; }
+.pix h2 { font-size: 22px; }
+.pix-qr { width: 220px; height: 220px; border-radius: 8px; }
+.pix-acoes { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
+.botao-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }

@@ -6,7 +6,7 @@ import '../../styles/banner.css'
 // Banner de promoção. No celular a foto fica em cima e o texto embaixo; a partir do tablet
 // o texto ocupa o lado vazio da foto larga. Com href vira link, com aoTocar vira botão,
 // sem nenhum dos dois é só um aviso.
-export default function Banner({ foto, rotulo, titulo, texto, antesDoPreco = 'por', preco, acao, href, aoTocar, prioridade = false }) {
+export default function Banner({ foto, rotulo, titulo, texto, antesDoPreco = 'por', preco, valor, acao, href, aoTocar, prioridade = false }) {
   const feito = BANNERS[foto]
   const classes = ['banner', foto ? (feito ? '' : 'banner-recorte') : 'banner-sem-foto', !foto || feito?.claro ? 'banner-claro' : '']
   const Raiz = href ? 'a' : aoTocar ? 'button' : 'div'
@@ -25,7 +25,7 @@ export default function Banner({ foto, rotulo, titulo, texto, antesDoPreco = 'po
         <b className="banner-titulo">{titulo}</b>
         {texto && <span className="banner-texto">{texto}</span>}
         <span className="banner-rodape">
-          <span className="banner-preco"><small>{antesDoPreco}</small><b>{brl(preco)}</b></span>
+          <span className="banner-preco"><small>{antesDoPreco}</small><b>{valor ?? brl(preco)}</b></span>
           {acao && <span className="banner-acao">{acao}<Icone nome="seta" tamanho={16} /></span>}
         </span>
       </span>

@@ -13,9 +13,47 @@ export function valeHoje(promo, agora = new Date()) {
 export const promocoesDeHoje = (promocoes, agora) =>
   promocoes.filter((p) => valeHoje(p, agora)).sort((a, b) => a.ordem - b.ordem)
 
-// Promoções com data marcada que ainda não chegou: a vitrine anuncia, mas não vende.
-export const promocoesFuturas = (promocoes, agora = new Date()) =>
-  promocoes.filter((p) => p.ativa && p.data > diaDe(agora)).sort((a, b) => a.data.localeCompare(b.data))
+// O que a vitrine anuncia sem vender: data marcada que ainda não chegou e
+// promoção semanal marcada para avisar nos outros dias ("Toda quarta").
+export const promocoesFuturas = (promocoes, agora = new Date()) => {
+  const hoje = diaDe(agora)
+  return promocoes
+    .filter((p) => p.ativa && ((p.data && p.data > hoje) || (p.avisar && !p.data && p.dias?.length && !valeHoje(p, agora))))
+    .sort((a, b) => (a.data ?? '9').localeCompare(b.data ?? '9') || a.ordem - b.ordem)
+}
+
+// ---------------------------------------------------------------
+// Promoção de preço: muda o valor de itens que já estão no cardápio.
+// A mesma regra roda no banco (função preco_promocional) na hora do pedido.
+// ---------------------------------------------------------------
+const centavos = (v) => Math.round(v * 100) / 100
+
+export const afeta = (promo, produto) =>
+  promo.tipo === 'preco' && Boolean(
+    promo.alvo?.produtos?.includes(produto.id) || promo.alvo?.categorias?.includes(produto.categoria))
+
+export function aplicarRegra(regra, base) {
+  const v = Number(regra.valor) || 0
+  if (regra.modo === 'percentual') return centavos(base * (1 - Math.min(v, 100) / 100))
+  if (regra.modo === 'valor') return centavos(Math.max(0, base - v))
+  return Math.min(base, v)
+}
+
+// Menor preço entre as promoções de preço que valem hoje para o produto.
+export const comDesconto = (produto, base, promosHoje) =>
+  promosHoje.filter((p) => afeta(p, produto)).reduce((menor, p) => Math.min(menor, aplicarRegra(p.regra, base)), base)
+
+// Produto com os preços de hoje e, se mudou, o preço cheio em "original" para mostrar riscado.
+export function comPromocao(produto, promosHoje) {
+  if (!promosHoje.some((p) => afeta(p, produto))) return produto
+  const original = { preco: produto.preco, tamanhos: produto.tamanhos }
+  return {
+    ...produto,
+    original,
+    preco: produto.preco === null ? null : comDesconto(produto, produto.preco, promosHoje),
+    tamanhos: produto.tamanhos?.map((t) => ({ ...t, preco: comDesconto(produto, t.preco, promosHoje) })) ?? null
+  }
+}
 
 export const precoDe = (produto, tamanho) =>
   produto.tamanhos ? produto.tamanhos.find((t) => t.nome === tamanho)?.preco ?? null : produto.preco
@@ -23,18 +61,28 @@ export const precoDe = (produto, tamanho) =>
 export const precoInicial = (produto) =>
   produto.tamanhos ? Math.min(...produto.tamanhos.map((t) => t.preco)) : produto.preco
 
+export const precoInicialOriginal = (produto) => (produto.original ? precoInicial({ ...produto, ...produto.original }) : null)
+
+// Texto do selo de uma promoção de preço: "por R$ 17,50", "20% off", "R$ 5 off".
+export function seloRegra(regra, brl) {
+  if (regra.modo === 'percentual') return `${regra.valor}% off`
+  if (regra.modo === 'valor') return `${brl(regra.valor)} off`
+  return brl(regra.valor)
+}
+
 export function somar(itens, taxa = 0) {
   const subtotal = itens.reduce((s, it) => s + it.preco * it.qtd, 0)
   return { subtotal, taxa, total: subtotal + taxa }
 }
 
 export function recalcularItens(entrada, tipo, { produtos, promocoes }, agora) {
+  const promosHoje = promocoesDeHoje(promocoes, agora)
   return entrada.map((item) => {
     const qtd = Math.max(1, Math.min(99, Number(item.qtd) || 1))
     let preco
     if (item.promocao_id) {
       const promo = promocoes.find((p) => p.id === item.promocao_id)
-      if (!promo || !valeHoje(promo, agora)) throw new Error('essa promoção não vale hoje')
+      if (!promo || promo.tipo !== 'combo' || !valeHoje(promo, agora)) throw new Error('essa promoção não vale hoje')
       preco = promo.preco
     } else {
       const produto = produtos.find((p) => p.id === item.produto_id && p.disponivel)
@@ -42,6 +90,7 @@ export function recalcularItens(entrada, tipo, { produtos, promocoes }, agora) {
       if ((tipo === 'encomenda') !== (produto.catalogo === 'festa')) throw new Error('item fora do cardápio deste pedido')
       preco = precoDe(produto, item.tamanho)
       if (preco === null) throw new Error('tamanho inválido')
+      preco = comDesconto(produto, preco, promosHoje)
     }
     return {
       produto_id: item.produto_id ?? null,

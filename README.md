@@ -31,8 +31,18 @@ Antes de publicar: `npm run lint` e `npm run build`.
 2. SQL Editor: rode `supabase/schema.sql` e depois `supabase/seed.sql`.
    O `seed.sql` é gerado de `src/data/cardapio.js` com `npm run seed`. Ele não sobrescreve
    nada que a loja já editou.
-3. Authentication > Users: crie o usuário da loja (e-mail e senha). Não precisa liberar cadastro público.
+3. Authentication > Sign In / Providers: desligue "Allow new users to sign up".
+   Qualquer login criado entra no painel, então ninguém pode se cadastrar sozinho.
+   Authentication > Users: crie um usuário por computador (gerente, delivery, cozinha e balcão),
+   com "Auto Confirm User". Depois rode `supabase/equipe.sql` com os e-mails para definir a
+   estação de cada um. O gerente é o único que altera cardápio, promoções, agenda e bairros.
 4. Project Settings > API: copie a URL e a chave `anon`.
+
+### Atualizando um banco que já existe
+
+Quando o `schema.sql` muda, rode de novo no SQL Editor: ele não apaga pedidos nem usuários.
+Na atualização de dezembro/2026 a ordem é `schema.sql`, `atualizacao-dezembro.sql` e `seed.sql`
+(o arquivo do meio limpa o cardápio antigo para o seed entrar com o cardápio revisado).
 
 ### 2. Vercel (site e função de feriados)
 
@@ -47,7 +57,8 @@ Antes de publicar: `npm run lint` e `npm run build`.
   horário da encomenda. Preço alterado no navegador não chega ao pedido.
 - O cliente acompanha só o próprio pedido, pelo código (`status_pedido`).
 - Ocupação da agenda sai por `horarios_ocupados`, sem dado de cliente.
-- Ler e alterar pedidos, preços e agenda exige login da equipe (RLS).
+- Ler e alterar pedidos exige login da equipe, e cada estação só vê os pedidos dela (RLS).
+- Preços, promoções, agenda e bairros só o gerente altera, também pelo banco.
 
 ## Impressão dos pedidos
 

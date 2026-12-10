@@ -36,7 +36,7 @@ export default function Sacola({ carrinho, modo, cozinhaAberta, aoFechar }) {
         <p className="checkout-total"><span>Subtotal</span><b>{brl(carrinho.total)}</b></p>
         <p className="dica">{AVISO[modo]}</p>
         <button type="button" className="botao botao-largo" disabled={vazia || !cozinhaAberta} onClick={aoFechar}>
-          {cozinhaAberta ? 'Revisar pedido' : 'Pedidos pausados agora'}
+          {cozinhaAberta ? 'Revisar pedido' : 'Agora só encomendas'}
         </button>
       </footer>
     </aside>

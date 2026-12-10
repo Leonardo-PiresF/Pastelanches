@@ -9,7 +9,7 @@ function producao(lista) {
   return Object.entries(total).sort((a, b) => b[1] - a[1])
 }
 
-export default function Encomendas({ pedidos, aoAtualizar }) {
+export default function Encomendas({ pedidos, aoAtualizar, cozinha = false, motoboys = [] }) {
   const hoje = diaDe()
   const futuras = pedidos
     .filter((p) => p.tipo === 'encomenda' && diaDe(new Date(p.retirada_em)) >= hoje && p.status !== 'finalizado')
@@ -34,13 +34,13 @@ export default function Encomendas({ pedidos, aoAtualizar }) {
             <div className="producao">
               <h3>Produção do dia</h3>
               <ul>
-                {resumo.map(([nome, pacotes]) => (
-                  <li key={nome}><b>{pacotes * 25}</b> {nome} <small>({pacotes} pct)</small></li>
+                {resumo.map(([nome, vezes]) => (
+                  <li key={nome}><b>{vezes * 25}</b> {nome}</li>
                 ))}
               </ul>
             </div>
             <div className="encomendas-lista">
-              {lista.map((p) => <CartaoPedido key={p.id} pedido={p} aoAtualizar={aoAtualizar} />)}
+              {lista.map((p) => <CartaoPedido key={p.id} pedido={p} aoAtualizar={aoAtualizar} cozinha={cozinha} motoboys={motoboys} />)}
             </div>
           </section>
         )

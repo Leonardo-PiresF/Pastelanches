@@ -14,6 +14,8 @@
   color: var(--papel);
 }
 .painel-topo h1 { font-size: var(--t-20); margin-right: auto; }
+.painel-topo h1 small { margin-left: 8px; font: 600 14px var(--texto); color: var(--gema); }
+span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 .painel-topo .chave { color: var(--papel); }
 .painel-topo .botao-texto { color: var(--gema); }
 
@@ -197,3 +199,36 @@
 .banner-previa { pointer-events: none; transition: opacity 150ms ease; }
 .banner-previa.desligado { opacity: .4; }
 .banner-loja .botao { align-self: flex-start; }
+
+/* Som de pedido novo bloqueado pelo navegador */
+/* Fixo no rodapé: ao sumir depois do primeiro clique, não empurra a tela (o clique não erra o alvo). */
+.aviso-som { position: fixed; left: 50%; bottom: 16px; z-index: 30; transform: translateX(-50%); width: min(calc(100% - 32px), 560px); padding: 14px 18px; border: 0; border-radius: 12px; background: var(--gema); color: var(--fritura); font-weight: 700; font-size: 15px; text-align: center; box-shadow: var(--sombra-flutuante); }
+
+/* Bairros: taxa editável e pausa */
+.lista-bairros { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lista-bairros li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--filete); }
+.lista-bairros li.pausado b { color: var(--apagado); text-decoration: line-through; }
+.lista-bairros .campo-preco > span:first-child { display: none; }
+@media (max-width: 640px) { .lista-bairros li { grid-template-columns: 1fr auto; } }
+
+/* Escolha do motoboy */
+.menu-motoboy { position: relative; display: inline-flex; }
+.menu-motoboy-lista { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 5; min-width: 180px; display: flex; flex-direction: column; padding: 6px; border: 1px solid var(--filete); border-radius: 12px; background: var(--superficie); box-shadow: var(--sombra-flutuante); }
+.menu-motoboy-lista button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-weight: 600; }
+.menu-motoboy-lista button:hover { background: var(--massa); }
+
+/* Foto enviada pelo painel */
+.campo-foto { display: flex; align-items: center; gap: 10px; }
+.campo-foto-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.campo-foto-controles select { width: auto; min-width: 150px; }
+.campo-foto-controles .botao { min-height: 40px; }
+
+/* Promoção: tipo e itens */
+.seletor-largo { display: flex; }
+.seletor-largo button { flex: 1; }
+.escolha-itens { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.escolha-itens .chave { font-weight: 500; }
+
+.campo-foto.com-titulo { flex-wrap: wrap; align-self: stretch; }
+.campo-foto-titulo { flex-basis: 100%; font-size: 14px; font-weight: 600; }
+.campo-foto .miniatura { display: block; }

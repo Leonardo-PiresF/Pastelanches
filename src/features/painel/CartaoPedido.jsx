@@ -6,21 +6,52 @@ import { abrirWhatsApp, compartilharWhatsApp } from '../../lib/whatsapp.js'
 import { imprimirPedido } from '../../lib/impressao.js'
 
 const PROXIMO = {
-  mesa: { novo: ['preparo', 'Mandar pro fogo'], preparo: ['pronto', 'Está pronto'], pronto: ['finalizado', 'Retirado'] },
-  retirada: { novo: ['preparo', 'Mandar pro fogo'], preparo: ['pronto', 'Está pronto'], pronto: ['finalizado', 'Retirado'] },
-  delivery: { novo: ['preparo', 'Mandar pro fogo'], preparo: ['pronto', 'Saiu para entrega'], pronto: ['finalizado', 'Entregue'] },
+  mesa: { novo: ['preparo', 'Mandar para produção'], preparo: ['pronto', 'Está pronto'], pronto: ['finalizado', 'Retirado'] },
+  retirada: { novo: ['preparo', 'Mandar para produção'], preparo: ['pronto', 'Está pronto'], pronto: ['finalizado', 'Retirado'] },
+  delivery: { novo: ['preparo', 'Mandar para produção'], preparo: ['pronto', 'Saiu para entrega'], pronto: ['finalizado', 'Entregue'] },
   encomenda: { novo: ['aceito', 'Confirmar'], aceito: ['preparo', 'Em produção'], preparo: ['pronto', 'Está pronta'], pronto: ['finalizado', 'Retirada'] }
+}
+
+// A cozinha só faz andar o preparo. Saída para entrega, retirada e conversa com o cliente
+// ficam com o delivery e o balcão.
+const PROXIMO_COZINHA = {
+  mesa: { novo: ['preparo', 'Começar'], preparo: ['pronto', 'Está pronto'] },
+  retirada: { novo: ['preparo', 'Começar'], preparo: ['pronto', 'Está pronto'] },
+  delivery: { novo: ['preparo', 'Começar'] },
+  encomenda: { aceito: ['preparo', 'Começar produção'], preparo: ['pronto', 'Está pronta'] }
 }
 
 const rotuloStatus = (p) =>
   p.status === 'recusado' ? 'Recusado' : ETAPAS[p.tipo].find(([s]) => s === p.status)?.[1] ?? p.status
 
-export default function CartaoPedido({ pedido: p, aoAtualizar }) {
+// Motoboy: com a lista cadastrada no painel, escolhe quem leva; sem lista, o WhatsApp pergunta.
+function Motoboy({ pedido, motoboys }) {
+  const [aberto, setAberto] = useState(false)
+  if (!motoboys.length) {
+    return <button type="button" className="botao botao-secundario" onClick={() => compartilharWhatsApp(mensagemMotoboy(pedido))}>Motoboy</button>
+  }
+  return (
+    <span className="menu-motoboy">
+      <button type="button" className="botao botao-secundario" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>Motoboy</button>
+      {aberto && (
+        <span className="menu-motoboy-lista" role="menu">
+          {motoboys.map((m) => (
+            <button key={m.telefone} type="button" role="menuitem" onClick={() => { setAberto(false); abrirWhatsApp(m.telefone, mensagemMotoboy(pedido)) }}>
+              {m.nome}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
+export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, motoboys = [] }) {
   const [recusando, setRecusando] = useState(false)
   const [motivo, setMotivo] = useState(MOTIVOS_RECUSA[0])
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
-  const proximo = PROXIMO[p.tipo][p.status]
+  const proximo = (cozinha ? PROXIMO_COZINHA : PROXIMO)[p.tipo][p.status]
   const encerrado = p.status === 'finalizado' || p.status === 'recusado'
 
   async function mudar(campos) {
@@ -58,7 +89,7 @@ export default function CartaoPedido({ pedido: p, aoAtualizar }) {
         ))}
       </ul>
 
-      {p.entrega && (
+      {!cozinha && p.entrega && (
         <p className="cartao-pedido-entrega">
           {p.entrega.endereco}, {p.entrega.bairro}<br />
           {p.entrega.pagamento}{p.entrega.troco && `, troco para ${p.entrega.troco}`} · {p.cliente.telefone}
@@ -67,10 +98,12 @@ export default function CartaoPedido({ pedido: p, aoAtualizar }) {
       {p.observacoes && <p className="cartao-pedido-obs">Obs.: {p.observacoes}</p>}
       {p.motivo_recusa && <p className="cartao-pedido-obs">Recusado: {p.motivo_recusa}</p>}
 
-      <p className="cartao-pedido-total">
-        <span>Total</span>
-        <b>{brl(p.totais.total)}</b>
-      </p>
+      {!cozinha && (
+        <p className="cartao-pedido-total">
+          <span>Total</span>
+          <b>{brl(p.totais.total)}</b>
+        </p>
+      )}
 
       {recusando ? (
         <div className="cartao-pedido-recusa">
@@ -94,14 +127,15 @@ export default function CartaoPedido({ pedido: p, aoAtualizar }) {
               {proximo[1]}
             </button>
           )}
-          <button type="button" className="botao botao-secundario" onClick={() => imprimirPedido(p.codigo)}>Imprimir</button>
+          <button type="button" className="botao botao-secundario" onClick={() => imprimirPedido(p.codigo, { cozinha })}>Imprimir</button>
+          {!cozinha && <>
           <button type="button" className="botao botao-secundario" onClick={() => abrirWhatsApp(LOJA.whatsapp, notaPedido(p))}>
             WhatsApp da loja
           </button>
           {p.tipo === 'delivery' && !encerrado && (
-            <button type="button" className="botao botao-secundario" onClick={() => compartilharWhatsApp(mensagemMotoboy(p))}>Motoboy</button>
+            <Motoboy pedido={p} motoboys={motoboys} />
           )}
-          {p.cliente.telefone && (p.status === 'aceito' || p.status === 'recusado' || (p.tipo === 'delivery' && p.status === 'pronto')) && (
+          {p.cliente.telefone && p.status !== 'finalizado' && (
             <button type="button" className="botao botao-secundario" onClick={() => abrirWhatsApp(p.cliente.telefone, mensagemCliente(p))}>
               Avisar cliente
             </button>
@@ -109,6 +143,7 @@ export default function CartaoPedido({ pedido: p, aoAtualizar }) {
           {(p.status === 'novo' || p.status === 'aceito') && (
             <button type="button" className="botao-texto" onClick={() => setRecusando(true)}>Recusar</button>
           )}
+          </>}
         </div>
       )}
       {erro && <p className="erro-campo" role="alert">{erro}</p>}

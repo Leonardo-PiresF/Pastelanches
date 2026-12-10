@@ -5,11 +5,11 @@ import { brl } from '../../lib/formato.js'
 
 const COLUNAS = [
   ['novo', 'Novos'],
-  ['preparo', 'No fogo'],
+  ['preparo', 'Em produção'],
   ['pronto', 'Prontos e na rua']
 ]
 
-export default function Fila({ pedidos, aoAtualizar }) {
+export default function Fila({ pedidos, aoAtualizar, cozinha = false, motoboys = [] }) {
   const hoje = diaDe()
   const doDia = pedidos.filter((p) => p.tipo !== 'encomenda' && diaDe(new Date(p.criado_em)) === hoje)
   const encerrados = doDia.filter((p) => p.status === 'finalizado' || p.status === 'recusado')
@@ -24,7 +24,7 @@ export default function Fila({ pedidos, aoAtualizar }) {
             <section key={status} className="fila-coluna" aria-label={titulo}>
               <h2>{titulo} <span>{lista.length}</span></h2>
               {lista.length
-                ? lista.map((p) => <CartaoPedido key={p.id} pedido={p} aoAtualizar={aoAtualizar} />)
+                ? lista.map((p) => <CartaoPedido key={p.id} pedido={p} aoAtualizar={aoAtualizar} cozinha={cozinha} motoboys={motoboys} />)
                 : <Vazio texto={status === 'novo' ? 'Nenhum pedido esperando. Quando entrar, toca um aviso.' : 'Nada aqui agora.'} />}
             </section>
           )
@@ -33,10 +33,10 @@ export default function Fila({ pedidos, aoAtualizar }) {
 
       <details className="encerrados">
         <summary>
-          Encerrados hoje: {encerrados.length} · {brl(faturado)} entregues
+          Encerrados hoje: {encerrados.length}{!cozinha && ` · ${brl(faturado)} entregues`}
         </summary>
         <div className="encerrados-lista">
-          {encerrados.map((p) => <CartaoPedido key={p.id} pedido={p} aoAtualizar={aoAtualizar} />)}
+          {encerrados.map((p) => <CartaoPedido key={p.id} pedido={p} aoAtualizar={aoAtualizar} cozinha={cozinha} motoboys={motoboys} />)}
         </div>
       </details>
     </section>

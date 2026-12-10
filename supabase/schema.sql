@@ -22,11 +22,13 @@ create table if not exists produtos (
   check (preco is not null or tamanhos is not null)
 );
 
+-- Dois tipos: 'combo' é um item próprio com preço próprio; 'preco' muda o valor de itens
+-- do cardápio (alvo: categorias e/ou produtos; regra: fixo, percentual ou valor).
 create table if not exists promocoes (
   id text primary key,
   titulo text not null,
   texto text,
-  preco numeric(8,2) not null,
+  preco numeric(8,2),
   foto text,
   sabores jsonb,
   dias smallint[],             -- 0 domingo ... 6 sábado; nulo = todo dia
@@ -34,20 +36,27 @@ create table if not exists promocoes (
   ativa boolean not null default true,
   ordem int not null default 0
 );
+alter table promocoes alter column preco drop not null;
+alter table promocoes add column if not exists tipo text not null default 'combo';
+alter table promocoes add column if not exists alvo jsonb;          -- { categorias: [...], produtos: [...] }
+alter table promocoes add column if not exists regra jsonb;         -- { modo: 'fixo'|'percentual'|'valor', valor }
+alter table promocoes add column if not exists avisar boolean not null default false;
 
 create table if not exists bairros (
   nome text primary key,
   taxa numeric(6,2) not null check (taxa >= 0)
 );
+alter table bairros add column if not exists ativo boolean not null default true;  -- pausado = fora do delivery por enquanto
 
 -- Uma linha só: estado da loja e regras da agenda de encomendas
 create table if not exists loja (
   id int primary key default 1 check (id = 1),
   cozinha_aberta boolean not null default true,
-  agenda jsonb not null,       -- { semana: [{on, ini, fim} x7], intervalo, limite, antecedencia }
+  agenda jsonb not null,       -- { semana: [{on, ini, fim} x7], intervalo, limite }
   banner jsonb                 -- { ativo, titulo, texto, preco }: banner das encomendas no cardápio
 );
 alter table loja add column if not exists banner jsonb;
+alter table loja add column if not exists motoboys jsonb not null default '[]'::jsonb;  -- [{ nome, telefone }]
 
 create table if not exists datas_especiais (
   data date primary key,
@@ -82,6 +91,31 @@ create index if not exists pedidos_criado_em_idx on pedidos (criado_em desc);
 create index if not exists pedidos_retirada_idx on pedidos (retirada_em) where tipo = 'encomenda';
 
 -- ---------------------------------------------------------------
+-- Promoção de preço: menor valor entre as promoções de hoje que pegam o produto.
+-- Mesma regra de src/lib/pedido.js (comDesconto).
+-- ---------------------------------------------------------------
+create or replace function preco_promocional(p_prod produtos, p_base numeric)
+returns numeric
+language sql
+stable
+set search_path = public
+as $$
+  select least(p_base, coalesce(min(
+    case regra->>'modo'
+      when 'percentual' then round(p_base * (1 - least((regra->>'valor')::numeric, 100) / 100), 2)
+      when 'valor' then greatest(0, p_base - (regra->>'valor')::numeric)
+      else least(p_base, (regra->>'valor')::numeric)
+    end), p_base))
+  from promocoes
+  where tipo = 'preco' and ativa
+    and (dias is null or cardinality(dias) = 0
+         or extract(dow from now() at time zone 'America/Bahia')::smallint = any(dias))
+    and (data is null or data = (now() at time zone 'America/Bahia')::date)
+    and (coalesce(alvo->'produtos', '[]'::jsonb) ? p_prod.id
+         or coalesce(alvo->'categorias', '[]'::jsonb) ? p_prod.categoria)
+$$;
+
+-- ---------------------------------------------------------------
 -- Criação do pedido pelo site
 -- O preço vem do banco, nunca do navegador: o cliente manda o que
 -- escolheu e o servidor recalcula cada item e o total.
@@ -105,6 +139,7 @@ declare
   v_codigo text;
   v_senha int;
   v_retirada timestamptz;
+  v_forno boolean := false;
 begin
   if v_tipo not in ('mesa', 'delivery', 'retirada', 'encomenda') then
     raise exception 'tipo de pedido inválido';
@@ -112,7 +147,7 @@ begin
   if coalesce(char_length(p->'cliente'->>'nome'), 0) not between 1 and 60 then
     raise exception 'informe o nome';
   end if;
-  if v_tipo <> 'mesa' and char_length(regexp_replace(coalesce(p->'cliente'->>'telefone', ''), '\D', '', 'g')) < 10 then
+  if char_length(regexp_replace(coalesce(p->'cliente'->>'telefone', ''), '\D', '', 'g')) < 10 then
     raise exception 'informe um WhatsApp válido';
   end if;
   if jsonb_array_length(coalesce(p->'itens', '[]'::jsonb)) not between 1 and 60 then
@@ -127,7 +162,7 @@ begin
 
     if v_item ? 'promocao_id' then
       select * into v_promo from promocoes
-        where id = v_item->>'promocao_id' and ativa
+        where id = v_item->>'promocao_id' and ativa and tipo = 'combo'
           and (dias is null or cardinality(dias) = 0
                or extract(dow from now() at time zone 'America/Bahia')::smallint = any(dias))
           and (data is null or data = (now() at time zone 'America/Bahia')::date);
@@ -147,6 +182,8 @@ begin
       else
         v_preco := v_prod.preco;
       end if;
+      v_preco := preco_promocional(v_prod, v_preco);
+      if v_prod.categoria = 'forno' then v_forno := true; end if;
     end if;
 
     v_subtotal := v_subtotal + v_preco * v_qtd;
@@ -162,14 +199,18 @@ begin
   end loop;
 
   if v_tipo = 'delivery' then
-    select taxa into v_taxa from bairros where nome = p->'entrega'->>'bairro';
+    select taxa into v_taxa from bairros where nome = p->'entrega'->>'bairro' and ativo;
     if v_taxa is null then raise exception 'bairro fora da área de entrega'; end if;
   end if;
 
   if v_tipo = 'encomenda' then
     v_retirada := (p->>'retirada_em')::timestamptz;
-    if v_retirada is null or v_retirada < now() then
+    -- Fritos podem ser no mesmo dia, com 1 hora de folga; salgados de forno só a partir de amanhã.
+    if v_retirada is null or v_retirada < now() + interval '1 hour' then
       raise exception 'escolha um horário de retirada';
+    end if;
+    if v_forno and (v_retirada at time zone 'America/Bahia')::date <= (now() at time zone 'America/Bahia')::date then
+      raise exception 'salgados de forno só a partir de amanhã';
     end if;
     if (select count(*) from pedidos
         where tipo = 'encomenda' and status <> 'recusado' and retirada_em = v_retirada)
@@ -236,7 +277,7 @@ grant execute on function criar_pedido(jsonb), status_pedido(text), horarios_ocu
 do $$
 declare t text;
 begin
-  foreach t in array array['pedidos', 'produtos', 'promocoes', 'loja'] loop
+  foreach t in array array['pedidos', 'produtos', 'promocoes', 'bairros', 'loja'] loop
     begin
       execute format('alter publication supabase_realtime add table %I', t);
     exception when duplicate_object then null;
@@ -247,8 +288,30 @@ end $$;
 -- ---------------------------------------------------------------
 -- Segurança
 -- Visitante: lê catálogo, promoções, bairros, loja e agenda. Pedido
--- só pelas funções acima. A equipe logada lê e altera tudo.
+-- só pelas funções acima.
+-- Equipe: cada login tem um papel em app_metadata.papel (ver equipe.sql).
+--   gerente   lê e altera tudo
+--   delivery  pedidos de delivery e encomendas
+--   balcao    pedidos de mesa e retirada
+--   cozinha   todos os pedidos, para preparar
+-- Só o gerente altera cardápio, promoções, bairros, agenda e loja.
 -- ---------------------------------------------------------------
+create or replace function papel() returns text
+language sql stable
+as $$ select coalesce(auth.jwt() -> 'app_metadata' ->> 'papel', '') $$;
+
+create or replace function ve_pedido(p_tipo text) returns boolean
+language sql stable
+as $$
+  select case papel()
+    when 'gerente' then true
+    when 'cozinha' then true
+    when 'delivery' then p_tipo in ('delivery', 'encomenda')
+    when 'balcao' then p_tipo in ('mesa', 'retirada')
+    else false
+  end
+$$;
+
 alter table produtos enable row level security;
 alter table promocoes enable row level security;
 alter table bairros enable row level security;
@@ -263,11 +326,30 @@ begin
     execute format('drop policy if exists "publico le" on %I', t);
     execute format('create policy "publico le" on %I for select to anon, authenticated using (true)', t);
     execute format('drop policy if exists "equipe altera" on %I', t);
-    execute format('create policy "equipe altera" on %I for all to authenticated using (true) with check (true)', t);
+    execute format('create policy "equipe altera" on %I for all to authenticated using (papel() = %L) with check (papel() = %L)', t, 'gerente', 'gerente');
   end loop;
 end $$;
 
 drop policy if exists "equipe le pedidos" on pedidos;
-create policy "equipe le pedidos" on pedidos for select to authenticated using (true);
+create policy "equipe le pedidos" on pedidos for select to authenticated using (ve_pedido(tipo));
 drop policy if exists "equipe atualiza pedidos" on pedidos;
-create policy "equipe atualiza pedidos" on pedidos for update to authenticated using (true) with check (true);
+create policy "equipe atualiza pedidos" on pedidos for update to authenticated using (ve_pedido(tipo)) with check (ve_pedido(tipo));
+
+-- Permissões explícitas: não dependem da opção "Grant API access to new tables
+-- automatically" do projeto. As políticas acima continuam decidindo o que cada um vê.
+grant usage on schema public to anon, authenticated;
+grant select on produtos, promocoes, bairros, loja, datas_especiais to anon, authenticated;
+grant insert, update, delete on produtos, promocoes, bairros, loja, datas_especiais to authenticated;
+grant select, update on pedidos to authenticated;
+
+-- ---------------------------------------------------------------
+-- Fotos enviadas pelo painel (Storage). Qualquer um vê; só o gerente envia.
+-- ---------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('fotos', 'fotos', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "fotos publicas" on storage.objects;
+create policy "fotos publicas" on storage.objects for select to anon, authenticated using (bucket_id = 'fotos');
+drop policy if exists "gerente envia fotos" on storage.objects;
+create policy "gerente envia fotos" on storage.objects for insert to authenticated with check (bucket_id = 'fotos' and papel() = 'gerente');

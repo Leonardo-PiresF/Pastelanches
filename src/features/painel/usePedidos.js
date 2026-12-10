@@ -2,10 +2,26 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { assinar, atualizarPedido, listarPedidos } from '../../lib/db.js'
 import { imprimirPedido } from '../../lib/impressao.js'
 
-// Dois toques curtos, sem arquivo de áudio.
-function tocarAviso() {
+// O navegador só libera som depois de um clique na página. O painel pede esse clique
+// uma vez (botão "Ativar som") e reaproveita o mesmo contexto de áudio o dia todo.
+let contexto = null
+
+export function liberarSom() {
   try {
-    const ctx = new AudioContext()
+    contexto ??= new AudioContext()
+    return contexto.resume().then(() => contexto.state === 'running')
+  } catch {
+    return Promise.resolve(false)
+  }
+}
+
+export const somLiberado = () => contexto?.state === 'running'
+
+// Dois toques curtos, sem arquivo de áudio.
+export function tocarAviso() {
+  try {
+    if (!somLiberado()) return
+    const ctx = contexto
     ;[0, 0.25].forEach((t) => {
       const osc = ctx.createOscillator()
       const vol = ctx.createGain()
@@ -21,7 +37,7 @@ function tocarAviso() {
   }
 }
 
-export function usePedidos({ imprimirAoChegar }) {
+export function usePedidos({ imprimirAoChegar, cozinha }) {
   const [pedidos, setPedidos] = useState(null)
   const [erro, setErro] = useState('')
   const vistos = useRef(null)
@@ -35,14 +51,14 @@ export function usePedidos({ imprimirAoChegar }) {
       vistos.current = new Set(lista.map((p) => p.id))
       if (novos.length) {
         tocarAviso()
-        if (autoImpressao.current) novos.forEach((p) => imprimirPedido(p.codigo))
+        if (autoImpressao.current) novos.forEach((p) => imprimirPedido(p.codigo, { cozinha }))
       }
       setPedidos(lista)
       setErro('')
     } catch (e) {
       setErro(e.message)
     }
-  }, [])
+  }, [cozinha])
 
   useEffect(() => {
     carregar()

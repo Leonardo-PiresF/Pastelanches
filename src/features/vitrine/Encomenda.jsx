@@ -10,6 +10,7 @@ import { CATEGORIAS, arquivo } from '../../lib/config.js'
 import { brl, mascaraTelefone, somenteDigitos } from '../../lib/formato.js'
 import { montarDias } from '../../lib/agenda.js'
 import { criarPedido, horariosOcupados } from '../../lib/db.js'
+import { comPromocao, promocoesDeHoje } from '../../lib/pedido.js'
 import { diaDe, rotuloDia, somarDias } from '../../lib/tempo.js'
 import { Abas } from './Cardapio.jsx'
 import { itemDeProduto, paraEnvio } from './item.js'
@@ -38,9 +39,26 @@ export default function Encomenda({ categoria }) {
   const [problema, setProblema] = useState('')
   const [enviando, setEnviando] = useState(false)
 
+  const produtos = useMemo(() => {
+    if (!dados) return []
+    const promos = promocoesDeHoje(dados.promocoes).filter((p) => p.tipo === 'preco')
+    return dados.produtos.filter((p) => p.catalogo === 'festa' && p.disponivel).map((p) => comPromocao(p, promos))
+  }, [dados])
+
+  // Com salgado de forno na encomenda, a retirada só pode ser a partir de amanhã.
+  const deForno = carrinho.itens.some((it) => produtos.find((p) => p.id === it.produto_id)?.categoria === 'forno')
+
   const dias = useMemo(() => (dados
-    ? montarDias({ agenda: dados.loja.agenda, especiais: dados.especiais, feriados, ocupados, quantos: DIAS_A_FRENTE })
-    : []), [dados, feriados, ocupados])
+    ? montarDias({ agenda: dados.loja.agenda, especiais: dados.especiais, feriados, ocupados, quantos: DIAS_A_FRENTE, deForno })
+    : []), [dados, feriados, ocupados, deForno])
+
+  // Se entrou salgado de forno depois de escolher hoje, desfaz a escolha.
+  useEffect(() => {
+    if (deForno && dia === diaDe()) {
+      setDia(null)
+      setHorario(null)
+    }
+  }, [deForno, dia])
 
   // Vindo da busca ou do atalho do cardápio (#/encomenda/quiches), já abre na categoria.
   useEffect(() => {
@@ -50,11 +68,10 @@ export default function Encomenda({ categoria }) {
   if (carregando) return <Carregando texto="Abrindo as encomendas…" />
   if (!dados) return <Erro texto={erro} aoTentar={recarregar} />
 
-  const produtos = dados.produtos.filter((p) => p.catalogo === 'festa' && p.disponivel)
   const categorias = CATEGORIAS.festa.filter((c) => produtos.some((p) => p.categoria === c.id))
-  const pacotes = (id) => carrinho.itens.find((it) => it.produto_id === id)?.qtd ?? 0
+  const quantos = (id) => carrinho.itens.find((it) => it.produto_id === id)?.qtd ?? 0
   const mudar = (produto, qtd) => {
-    const atual = pacotes(produto.id)
+    const atual = quantos(produto.id)
     if (!atual && qtd > 0) carrinho.adicionar(itemDeProduto(produto, { preco: produto.preco, qtd }))
     else carrinho.mudarQuantidade(`${produto.id}|||`, qtd)
   }
@@ -62,7 +79,7 @@ export default function Encomenda({ categoria }) {
   const unidades = carrinho.quantidade * 25
 
   async function enviar() {
-    if (!carrinho.quantidade) return setProblema('Escolha pelo menos um pacote.')
+    if (!carrinho.quantidade) return setProblema('Escolha pelo menos um salgado.')
     if (!horario) return setProblema('Escolha o dia e o horário da retirada.')
     if (!f.nome.trim()) return setProblema('Diga seu nome.')
     if (somenteDigitos(f.telefone).length < 10) return setProblema('Informe seu WhatsApp com DDD para a loja confirmar.')
@@ -93,7 +110,7 @@ export default function Encomenda({ categoria }) {
         <div>
           <span className="rotulo">Encomenda · retirada na loja</span>
           <h1>Salgados para festa</h1>
-          <p>Pacote de 25 de um sabor. Um cento são 4 pacotes.</p>
+          <p>Cada sabor sai com 25 unidades. Um cento são 4 sabores, ou 4 vezes o mesmo.</p>
         </div>
       </header>
 
@@ -106,11 +123,15 @@ export default function Encomenda({ categoria }) {
             return (
               <section key={cat.id} id={`cat-${cat.id}`} className="categoria" aria-labelledby={`festa-${cat.id}`}>
                 <h2 id={`festa-${cat.id}`}>{cat.nome}</h2>
+                {cat.dica && <p className="dica">{cat.dica}</p>}
                 <ul className="linhas-festa">
                   {lista.map((p) => (
                     <li key={p.id}>
-                      <span className="linha-texto"><b>{p.nome}</b><small>25 un · {brl(p.preco)}</small></span>
-                      <Stepper valor={pacotes(p.id)} aoMudar={(q) => mudar(p, q)} rotulo={p.nome} />
+                      <span className="linha-texto">
+                        <b>{p.nome}</b>
+                        <span className={`preco ${p.original ? 'preco-promo' : ''}`}>{p.original && <s>{brl(p.original.preco)}</s>}{brl(p.preco)}</span>
+                      </span>
+                      <Stepper valor={quantos(p.id)} aoMudar={(q) => mudar(p, q)} rotulo={p.nome} />
                     </li>
                   ))}
                 </ul>
@@ -131,7 +152,7 @@ export default function Encomenda({ categoria }) {
                   </li>
                 ))}
               </ul>
-            ) : <p className="dica">Toque no + dos salgados. Cada toque é um pacote de 25.</p>}
+            ) : <p className="dica">Toque no + dos salgados. Cada toque são 25 unidades do sabor.</p>}
           </section>
 
           <section className="painel-secao" aria-labelledby="titulo-quando">
@@ -159,7 +180,7 @@ export default function Encomenda({ categoria }) {
                 ))}
               </div>
             )}
-            <p className="dica">Pedido com {dados.loja.agenda.antecedencia}h de antecedência, no mínimo.</p>
+            <p className="dica">Fritos, canudos e pastéis podem ser para hoje. {deForno ? 'Como sua encomenda tem salgados de forno, a retirada é a partir de amanhã.' : 'Salgados de forno pedem pelo menos 1 dia de antecedência.'}</p>
           </section>
 
           <section className="painel-secao formulario" aria-labelledby="titulo-dados">
@@ -186,7 +207,7 @@ export default function Encomenda({ categoria }) {
       <div className="barra-carrinho barra-encomenda">
         <span className="barra-carrinho-texto">
           <span>
-            <small>{unidades ? `${unidades} salgados` : 'Nenhum pacote'}{horario && ` · ${rotuloDia(dia).semana} ${horario.hora}`}</small>
+            <small>{unidades ? `${unidades} salgados` : 'Nenhum salgado'}{horario && ` · ${rotuloDia(dia).semana} ${horario.hora}`}</small>
             <b>{brl(carrinho.total)}</b>
           </span>
         </span>

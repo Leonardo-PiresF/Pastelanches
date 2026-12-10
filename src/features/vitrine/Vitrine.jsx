@@ -15,7 +15,7 @@ import { BANNER_PADRAO } from '../../data/cardapio.js'
 import { CATEGORIAS, LOJA, arquivo } from '../../lib/config.js'
 import { brl } from '../../lib/formato.js'
 import { pedidoEmAndamento } from '../../lib/meusPedidos.js'
-import { promocoesDeHoje, promocoesFuturas } from '../../lib/pedido.js'
+import { comPromocao, promocoesDeHoje, promocoesFuturas } from '../../lib/pedido.js'
 import '../../styles/vitrine.css'
 
 const MODOS = [['delivery', 'Delivery', 'moto'], ['retirada', 'Retirar', 'loja'], ['mesa', 'Na mesa', 'mesa']]
@@ -23,10 +23,7 @@ const mesaQr = new URLSearchParams(window.location.search).get('mesa')
 const enderecoCurto = LOJA.endereco.split(',').slice(0, 2).join(',')
 
 function detalheDoModo(modo, bairros) {
-  if (modo === 'delivery') {
-    const menor = Math.min(...bairros.map((b) => b.taxa))
-    return bairros.length ? `Entrega a partir de ${brl(menor)} · pague na entrega` : 'Entrega indisponível no momento'
-  }
+  if (modo === 'delivery') return bairros.length ? 'Taxa de entrega conforme o bairro · pague na entrega ou por Pix' : 'Entrega indisponível no momento'
   if (modo === 'mesa') return mesaQr ? `Mesa ${mesaQr} · pague no caixa e retire no balcão` : 'Pague no caixa e retire no balcão com a senha'
   return `Retire no balcão · ${enderecoCurto}`
 }
@@ -42,14 +39,18 @@ export default function Vitrine() {
 
   const vitrine = useMemo(() => {
     if (!dados) return null
-    const produtos = dados.produtos.filter((p) => p.catalogo === 'cardapio' && p.disponivel)
-    const festa = dados.produtos.filter((p) => p.catalogo === 'festa' && p.disponivel)
+    const hoje = promocoesDeHoje(dados.promocoes)
+    const deHoje = (catalogo) => dados.produtos
+      .filter((p) => p.catalogo === catalogo && p.disponivel)
+      .map((p) => comPromocao(p, hoje.filter((x) => x.tipo === 'preco')))
+    const produtos = deHoje('cardapio')
+    const festa = deHoje('festa')
     return {
       festa,
       categoriasFesta: CATEGORIAS.festa.filter((c) => festa.some((p) => p.categoria === c.id)),
       produtos,
       destaques: produtos.filter((p) => p.destaque && p.foto),
-      promocoes: promocoesDeHoje(dados.promocoes),
+      promocoes: hoje,
       futuras: promocoesFuturas(dados.promocoes),
       categorias: CATEGORIAS.cardapio.filter((c) => produtos.some((p) => p.categoria === c.id))
     }
@@ -67,6 +68,15 @@ export default function Vitrine() {
     voar(origem.getBoundingClientRect(), promocao.foto)
   }
 
+  // Promoção de preço: leva ao item (se for um só) ou à categoria em promoção.
+  function verPromocao(promocao) {
+    const [id] = promocao.alvo.produtos
+    const produto = promocao.alvo.produtos.length === 1 && vitrine.produtos.find((p) => p.id === id)
+    if (produto) return setAlvo({ produto })
+    const categoria = promocao.alvo.categorias[0] ?? vitrine.produtos.find((p) => promocao.alvo.produtos.includes(p.id))?.categoria
+    document.getElementById(`cat-${categoria}`)?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   function adicionarDaFolha(item, origem) {
     setAlvo(null)
     carrinho.adicionar(item)
@@ -77,6 +87,7 @@ export default function Vitrine() {
   if (!dados) return <Erro texto={erro} aoTentar={recarregar} />
 
   const cozinhaAberta = dados.loja.cozinha_aberta
+  const bairros = dados.bairros.filter((b) => b.ativo !== false)
   const resultados = buscar(vitrine.produtos, termo)
   const resultadosFesta = buscar(vitrine.festa, termo)
   // Promoção entra na busca com a cara de um item do cardápio; o toque abre a promoção.
@@ -100,7 +111,7 @@ export default function Vitrine() {
             <h1>{LOJA.nome}</h1>
             <p className="loja-meta">
               <span className={`status ${cozinhaAberta ? 'aberto' : 'pausado'}`}>
-                {cozinhaAberta ? `Aberto até ${LOJA.fechaAs}` : 'Pedidos pausados agora'}
+                {cozinhaAberta ? `Aberto até ${LOJA.fechaAs}` : 'Agora só encomendas'}
               </span>
               <span><Icone nome="local" tamanho={16} />{enderecoCurto}</span>
             </p>
@@ -116,7 +127,7 @@ export default function Vitrine() {
                 ))}
               </div>
             )}
-            <p className="loja-modo">{detalheDoModo(modo, dados.bairros)}</p>
+            <p className="loja-modo">{detalheDoModo(modo, bairros)}</p>
           </div>
         </div>
       </header>
@@ -131,7 +142,7 @@ export default function Vitrine() {
         )}
         {!cozinhaAberta && (
           <p className="faixa-fechado" role="status">
-            A cozinha pausou os pedidos agora. Dá para olhar o cardápio e encomendar salgados para festa.
+            Neste momento a loja está aceitando só encomendas de salgados para festa. O cardápio fica para consulta.
           </p>
         )}
       </div>
@@ -142,7 +153,7 @@ export default function Vitrine() {
           <input type="search" value={termo} onChange={(e) => setTermo(e.target.value)} placeholder="Buscar no cardápio ou pelo número" aria-label="Buscar no cardápio" />
         </label>
         <div className="vitrine-navegacao">
-          {!buscando && <Abas categorias={vitrine.categorias} />}
+          {!buscando && <Abas categorias={vitrine.categorias} inicio={vitrine.festa.length > 0 && <a className="aba-festa" href="#/encomenda">Encomendas para festa</a>} />}
         </div>
 
         <main className="vitrine-conteudo">
@@ -167,11 +178,11 @@ export default function Vitrine() {
             </section>
           ) : (
             <>
-              <Destaques promocoes={vitrine.promocoes} futuras={vitrine.futuras} encomenda={banner} aoEscolher={escolherPromocao} />
+              <Destaques promocoes={vitrine.promocoes} futuras={vitrine.futuras} encomenda={banner} aoEscolher={escolherPromocao} aoVer={verPromocao} />
+              <AtalhosFesta categorias={vitrine.categoriasFesta} />
               <MaisPedidos produtos={vitrine.destaques} aoEscolher={escolherProduto} />
 
               <Listas produtos={vitrine.produtos} aoEscolher={escolherProduto} />
-              <AtalhosFesta categorias={vitrine.categoriasFesta} />
             </>
           )}
         </main>
@@ -206,7 +217,7 @@ export default function Vitrine() {
         carrinho={carrinho}
         modo={modo}
         mesaQr={mesaQr}
-        bairros={dados.bairros}
+        bairros={bairros}
         cozinhaAberta={cozinhaAberta}
       />
     </div>

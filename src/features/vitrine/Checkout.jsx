@@ -42,7 +42,7 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bai
   function validar() {
     if (!f.nome.trim()) return 'Diga seu nome para chamarmos a senha.'
     if (modo === 'mesa' && !f.mesa) return 'Qual o número da mesa?'
-    if (modo !== 'mesa' && somenteDigitos(f.telefone).length < 10) return 'Informe seu WhatsApp com DDD.'
+    if (somenteDigitos(f.telefone).length < 10) return 'Informe seu WhatsApp com DDD. A loja avisa por lá quando ficar pronto.'
     if (modo === 'delivery' && !f.bairro) return 'Escolha o bairro.'
     if (modo === 'delivery' && f.endereco.trim().length < 6) return 'Informe rua, número e um ponto de referência.'
     return ''
@@ -51,7 +51,7 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bai
   const montar = () => ({
     tipo: modo,
     mesa: modo === 'mesa' ? Number(f.mesa) : null,
-    cliente: { nome: f.nome.trim(), telefone: modo === 'mesa' ? null : f.telefone },
+    cliente: { nome: f.nome.trim(), telefone: f.telefone },
     entrega: modo === 'delivery'
       ? { bairro: f.bairro, endereco: f.endereco.trim(), pagamento: f.pagamento, troco: f.pagamento === 'Dinheiro' ? f.troco.trim() : null }
       : null,
@@ -94,7 +94,7 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bai
     <div className="checkout-rodape">
       <p className="checkout-total"><span>Total</span><b>{brl(total)}</b></p>
       <button type="submit" form="form-checkout" className="botao botao-largo" disabled={enviando || !cozinhaAberta || !carrinho.itens.length}>
-        {!cozinhaAberta ? 'Pedidos pausados agora' : enviando ? 'Enviando…' : 'Enviar pedido'}
+        {!cozinhaAberta ? 'Agora só encomendas' : enviando ? 'Enviando…' : 'Enviar pedido'}
       </button>
     </div>
   )
@@ -121,9 +121,7 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bai
         {modo === 'mesa' && !mesaQr && (
           <label>Número da mesa<input inputMode="numeric" value={f.mesa} onChange={(e) => setF({ ...f, mesa: somenteDigitos(e.target.value).slice(0, 3) })} /></label>
         )}
-        {modo !== 'mesa' && (
-          <label>WhatsApp<input type="tel" inputMode="tel" autoComplete="tel-national" value={f.telefone} onChange={(e) => setF({ ...f, telefone: mascaraTelefone(e.target.value) })} placeholder="(75) 9 0000-0000" /></label>
-        )}
+        <label>WhatsApp<input type="tel" inputMode="tel" autoComplete="tel-national" value={f.telefone} onChange={(e) => setF({ ...f, telefone: mascaraTelefone(e.target.value) })} placeholder="(75) 9 0000-0000" /></label>
         {modo === 'delivery' && (
           <>
             <label>
@@ -135,7 +133,7 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bai
             </label>
             <label>Endereço<input value={f.endereco} onChange={mudar('endereco')} autoComplete="street-address" placeholder="Rua, número e referência" maxLength={160} /></label>
             <fieldset>
-              <legend>Pagamento na entrega</legend>
+              <legend>Pagamento</legend>
               <div className="opcoes">
                 {PAGAMENTOS.map((p) => (
                   <button key={p} type="button" aria-pressed={f.pagamento === p} onClick={() => setF({ ...f, pagamento: p })}>{p}</button>
@@ -150,7 +148,8 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, mesaQr, bai
         <label>Observação do pedido<textarea rows="2" maxLength={300} value={f.observacoes} onChange={mudar('observacoes')} /></label>
 
         {modo === 'delivery' && taxa > 0 && <p className="dica">Inclui {brl(taxa)} de entrega.</p>}
-        {modo !== 'delivery' && <p className="dica">Você paga no caixa mostrando a senha e retira no balcão.</p>}
+        {modo !== 'delivery' && <p className="dica">Pague no caixa mostrando a senha, ou por Pix na próxima tela. Depois é só retirar no balcão.</p>}
+        {modo === 'delivery' && f.pagamento === 'Pix' && <p className="dica">A chave Pix e o QR aparecem na próxima tela, depois de enviar o pedido.</p>}
         {erro && <p className="erro-campo" role="alert">{erro}</p>}
         {semConexao && (
           <button type="button" className="botao botao-secundario" onClick={mandarPeloWhatsApp}>Mandar pelo WhatsApp da loja</button>

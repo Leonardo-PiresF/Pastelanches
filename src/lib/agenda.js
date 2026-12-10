@@ -10,13 +10,18 @@ export function janelaDoDia(dia, { agenda, especiais, feriados }) {
   return semana.on ? { ini: semana.ini, fim: semana.fim } : { fechado: true, motivo: 'Fechado' }
 }
 
-export function montarDias({ agenda, especiais, feriados, ocupados, agora = new Date(), quantos = 21 }) {
+// Fritos podem ser para o mesmo dia, com uma folga mínima para a cozinha.
+// Salgados de forno só a partir do dia seguinte (a mesma regra vale no banco).
+export const FOLGA_MESMO_DIA_MIN = 60
+
+export function montarDias({ agenda, especiais, feriados, ocupados, agora = new Date(), quantos = 21, deForno = false }) {
   const lotacao = new Map(ocupados.map((o) => [new Date(o.retirada_em).getTime(), o.qtd]))
-  const minimo = agora.getTime() + agenda.antecedencia * 3600000
+  const minimo = agora.getTime() + FOLGA_MESMO_DIA_MIN * 60000
   const hoje = diaDe(agora)
 
   return Array.from({ length: quantos }, (_, i) => {
     const dia = somarDias(hoje, i)
+    if (deForno && i === 0) return { dia, fechado: true, motivo: 'Salgados de forno: só a partir de amanhã', horarios: [] }
     const janela = janelaDoDia(dia, { agenda, especiais, feriados })
     if (janela.fechado) return { dia, fechado: true, motivo: janela.motivo, horarios: [] }
 

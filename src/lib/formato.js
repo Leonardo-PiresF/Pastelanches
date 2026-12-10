@@ -75,13 +75,20 @@ export function mensagemMotoboy(p) {
   ].join('\n')
 }
 
+// Mensagem do "Avisar cliente", conforme o tipo e a etapa do pedido.
 export function mensagemCliente(p) {
-  const nome = p.cliente.nome.split(' ')[0]
-  if (p.status === 'recusado') {
-    return `Olá, ${nome}. Aqui é da ${LOJA.nome}. Não conseguimos atender o pedido ${p.codigo}: ${p.motivo_recusa}. Nada foi cobrado.`
-  }
+  const oi = `Olá, ${p.cliente.nome.split(' ')[0]}. Aqui é da ${LOJA.nome}.`
+  if (p.status === 'recusado') return `${oi} Não conseguimos atender o pedido ${p.codigo}: ${p.motivo_recusa}. Nada foi cobrado.`
   if (p.tipo === 'encomenda') {
-    return `Olá, ${nome}. Aqui é da ${LOJA.nome}. Sua encomenda ${p.codigo} está confirmada para ${quando(p.retirada_em)}. Total ${brl(p.totais.total)}, pago na retirada.`
+    if (p.status === 'pronto') return `${oi} Sua encomenda ${p.codigo} está pronta para retirar. Total ${brl(p.totais.total)}.`
+    if (p.status === 'novo') return `${oi} Recebemos sua encomenda ${p.codigo} para ${quando(p.retirada_em)}. Já já confirmamos.`
+    return `${oi} Sua encomenda ${p.codigo} está confirmada para ${quando(p.retirada_em)}. Total ${brl(p.totais.total)}, pago na retirada ou por Pix.`
   }
-  return `Olá, ${nome}. Aqui é da ${LOJA.nome}. Seu pedido (senha ${p.senha}) saiu para entrega.`
+  if (p.status === 'pronto') {
+    return p.tipo === 'delivery'
+      ? `${oi} Seu pedido (senha ${p.senha}) saiu para entrega.`
+      : `${oi} Seu pedido (senha ${p.senha}) está pronto. Pode retirar no balcão.`
+  }
+  if (p.status === 'novo') return `${oi} Recebemos seu pedido (senha ${p.senha}).`
+  return `${oi} Seu pedido (senha ${p.senha}) já está em produção.`
 }
