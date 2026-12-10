@@ -42,15 +42,20 @@ function Area({ aba, papel, aoSair }) {
   // O banco já entrega só o que a estação pode ver; o filtro aqui cobre o modo demonstração.
   const pedidos = todos?.filter((p) => vePedido(papel, p)) ?? null
   const [erroLoja, setErroLoja] = useState('')
-  const [comSom, setComSom] = useState(somLiberado)
+  // 'ligado', 'desligado', 'ligando' ou 'bloqueado' (o navegador ou o computador não liberou)
+  const [som, setSom] = useState(() => (somLiberado() ? 'ligado' : 'desligado'))
+  const comSom = som === 'ligado'
+  const ativarSom = () => {
+    setSom('ligando')
+    liberarSom().then((ok) => setSom(ok ? 'ligado' : 'bloqueado'))
+  }
 
-  // Qualquer clique no painel já libera o som; o botão do aviso é só o lembrete.
+  // O primeiro clique em qualquer lugar do painel já tenta ligar o som.
   useEffect(() => {
-    if (comSom) return
-    const liberar = () => liberarSom().then(setComSom)
-    window.addEventListener('pointerdown', liberar, { once: true })
-    return () => window.removeEventListener('pointerdown', liberar)
-  }, [comSom])
+    if (som !== 'desligado') return
+    window.addEventListener('pointerdown', ativarSom, { once: true })
+    return () => window.removeEventListener('pointerdown', ativarSom)
+  }, [som])
 
   const pendentes = pedidos?.filter((p) => p.status === 'novo').length ?? 0
   useEffect(() => {
@@ -127,8 +132,15 @@ function Area({ aba, papel, aoSair }) {
         <button type="button" className="botao-texto" onClick={() => sair().then(aoSair)}>Sair</button>
       </header>
       {!comSom && (
-        <button type="button" className="aviso-som" onClick={() => liberarSom().then(setComSom)}>
-          O som de pedido novo está desligado neste computador. Clique aqui para ativar.
+        <button type="button" className={`aviso-som ${som === 'bloqueado' ? 'bloqueado' : ''}`} disabled={som === 'ligando'} onClick={ativarSom}>
+          {som === 'ligando' && 'Ativando o som…'}
+          {som === 'desligado' && 'O som de pedido novo está desligado neste computador. Clique aqui para ativar.'}
+          {som === 'bloqueado' && (
+            <>
+              <b>O som não ligou.</b> Confira se há caixa de som ou fone ligado no computador e se o som deste site está permitido
+              (cadeado ao lado do endereço &gt; Som &gt; Permitir). Depois clique aqui para tentar de novo.
+            </>
+          )}
         </button>
       )}
       {erroLoja && <p className="erro-campo" role="alert">{erroLoja}</p>}

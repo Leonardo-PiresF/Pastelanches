@@ -6,12 +6,27 @@ import { imprimirPedido } from '../../lib/impressao.js'
 // uma vez (botão "Ativar som") e reaproveita o mesmo contexto de áudio o dia todo.
 let contexto = null
 
-export function liberarSom() {
+const esperar = (ms) => new Promise((pronto) => setTimeout(pronto, ms))
+
+// resume() pode ficar parado para sempre (computador sem caixa de som, som do site bloqueado).
+// Por isso tem prazo: se não ligar, tenta um contexto novo e, se ainda assim não der, avisa.
+async function ligar() {
+  if (!contexto || contexto.state === 'closed') contexto = new AudioContext()
+  await Promise.race([contexto.resume(), esperar(1500)])
+  return contexto.state === 'running'
+}
+
+export async function liberarSom() {
   try {
-    contexto ??= new AudioContext()
-    return contexto.resume().then(() => contexto.state === 'running')
+    if (!(await ligar())) {
+      contexto.close().catch(() => {})
+      contexto = null
+      if (!(await ligar())) return false
+    }
+    tocarAviso() // toque de confirmação: quem clicou ouve que funcionou
+    return true
   } catch {
-    return Promise.resolve(false)
+    return false
   }
 }
 

@@ -232,3 +232,6 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 .campo-foto.com-titulo { flex-wrap: wrap; align-self: stretch; }
 .campo-foto-titulo { flex-basis: 100%; font-size: 14px; font-weight: 600; }
 .campo-foto .miniatura { display: block; }
+
+.aviso-som.bloqueado { background: var(--selo); color: #fff; font-weight: 500; }
+.aviso-som:disabled { opacity: .8; cursor: wait; }
