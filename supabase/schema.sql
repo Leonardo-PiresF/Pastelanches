@@ -57,6 +57,13 @@ create table if not exists loja (
 );
 alter table loja add column if not exists banner jsonb;
 alter table loja add column if not exists motoboys jsonb not null default '[]'::jsonb;  -- [{ nome, telefone }]
+alter table loja add column if not exists categorias jsonb;  -- { cardapio: [{ id, nome, dica, preparo }], festa: [...] }
+
+-- Categorias de fábrica (iguais às do site). Valem até a loja editar as dela no painel.
+create or replace function categorias_padrao() returns jsonb language sql immutable as $$
+  select '{"cardapio":[{"id":"pasteis","nome":"Pastéis"},{"id":"especiais","nome":"Pastéis especiais","dica":"Peça pelo número. Do 01 ao 37 por R$ 28, do 38 ao 56 por R$ 32."},{"id":"salgados","nome":"Salgados","preparo":"individual"},{"id":"sanduiches","nome":"Sanduíches"},{"id":"panquecas","nome":"Panquecas"},{"id":"pizzas","nome":"Pizzas"},{"id":"lasanhas","nome":"Lasanhas"},{"id":"bebidas","nome":"Bebidas"},{"id":"congelados","nome":"Congelados","dica":"Para fritar ou assar em casa.","preparo":"congelado"}],"festa":[{"id":"fritura","nome":"Fritos","preparo":"frito"},{"id":"canudos","nome":"Canudos","preparo":"frito"},{"id":"f-pasteis","nome":"Pastéis","preparo":"frito"},{"id":"forno","nome":"Salgados de forno","dica":"Empadas, quiches, mini pizzas e assados. Peça com pelo menos 1 dia de antecedência.","preparo":"assado"}]}'::jsonb
+$$;
+update loja set categorias = categorias_padrao() where categorias is null;
 
 create table if not exists datas_especiais (
   data date primary key,
@@ -75,7 +82,7 @@ create table if not exists pedidos (
   senha int not null,
   tipo text not null check (tipo in ('mesa', 'delivery', 'retirada', 'encomenda')),
   status text not null default 'novo'
-    check (status in ('novo', 'aceito', 'preparo', 'pronto', 'finalizado', 'recusado')),
+    check (status in ('novo', 'aceito', 'preparo', 'pronto', 'finalizado', 'recusado', 'cancelado')),
   mesa int,
   cliente jsonb not null,
   entrega jsonb,
@@ -86,6 +93,12 @@ create table if not exists pedidos (
   motivo_recusa text,
   criado_em timestamptz not null default now()
 );
+
+-- Bancos criados antes: forma de pagamento em todo pedido e o status "cancelado".
+alter table pedidos add column if not exists pagamento text;
+alter table pedidos drop constraint if exists pedidos_status_check;
+alter table pedidos add constraint pedidos_status_check
+  check (status in ('novo', 'aceito', 'preparo', 'pronto', 'finalizado', 'recusado', 'cancelado'));
 
 create index if not exists pedidos_criado_em_idx on pedidos (criado_em desc);
 create index if not exists pedidos_retirada_idx on pedidos (retirada_em) where tipo = 'encomenda';
@@ -140,6 +153,7 @@ declare
   v_senha int;
   v_retirada timestamptz;
   v_forno boolean := false;
+  v_preparo text;
   v_com_entrega boolean := v_tipo = 'delivery' or (v_tipo = 'encomenda' and jsonb_typeof(p->'entrega') = 'object');
 begin
   -- Privacidade: pedidos com mais de 6 meses perdem nome, WhatsApp, endereço e observação.
@@ -162,6 +176,9 @@ begin
   end if;
   if jsonb_array_length(coalesce(p->'itens', '[]'::jsonb)) not between 1 and 60 then
     raise exception 'pedido sem itens';
+  end if;
+  if coalesce(p->>'pagamento', p->'entrega'->>'pagamento', '') not in ('Pix', 'Dinheiro', 'Cartão') then
+    raise exception 'escolha a forma de pagamento';
   end if;
   if v_tipo <> 'encomenda' and not (select cozinha_aberta from loja where id = 1) then
     raise exception 'a cozinha está fechada agora';
@@ -193,13 +210,19 @@ begin
         v_preco := v_prod.preco;
       end if;
       v_preco := preco_promocional(v_prod, v_preco);
-      if v_prod.categoria = 'forno' then v_forno := true; end if;
+      -- Selo de preparo vem da categoria. Em encomenda, item assado só a partir de amanhã.
+      select c->>'preparo' into v_preparo
+        from jsonb_array_elements(coalesce((select categorias from loja where id = 1), categorias_padrao())->v_prod.catalogo) c
+        where c->>'id' = v_prod.categoria;
+      if v_prod.catalogo = 'festa' and v_preparo = 'assado' then v_forno := true; end if;
     end if;
 
     v_subtotal := v_subtotal + v_preco * v_qtd;
     v_itens := v_itens || jsonb_build_object(
       'produto_id', v_item->>'produto_id',
       'promocao_id', v_item->>'promocao_id',
+      'categoria', case when v_item ? 'promocao_id' then null else v_prod.categoria end,
+      'preparo', case when v_item ? 'promocao_id' then null else v_preparo end,
       'nome', left(v_item->>'nome', 80),
       'detalhe', left(v_item->>'detalhe', 120),
       'obs', left(v_item->>'obs', 200),
@@ -224,7 +247,7 @@ begin
       raise exception 'salgados de forno só a partir de amanhã';
     end if;
     if (select count(*) from pedidos
-        where tipo = 'encomenda' and status <> 'recusado' and retirada_em = v_retirada)
+        where tipo = 'encomenda' and status not in ('recusado', 'cancelado') and retirada_em = v_retirada)
        >= ((select agenda->>'limite' from loja where id = 1))::int then
       raise exception 'esse horário acabou de lotar, escolha outro';
     end if;
@@ -235,7 +258,7 @@ begin
 
   v_codigo := 'PL' || upper(substr(md5(gen_random_uuid()::text), 1, 5));
 
-  insert into pedidos (codigo, senha, tipo, mesa, cliente, entrega, itens, totais, retirada_em, observacoes)
+  insert into pedidos (codigo, senha, tipo, mesa, cliente, entrega, itens, totais, retirada_em, observacoes, pagamento)
   values (
     v_codigo, v_senha, v_tipo,
     null,  -- mesas sem numeração: o cliente retira no balcão pela senha
@@ -248,7 +271,8 @@ begin
     v_itens,
     jsonb_build_object('subtotal', v_subtotal, 'taxa', v_taxa, 'total', v_subtotal + v_taxa),
     v_retirada,
-    left(p->>'observacoes', 300)
+    left(p->>'observacoes', 300),
+    coalesce(p->>'pagamento', p->'entrega'->>'pagamento')
   );
 
   return query select v_codigo, v_senha;
@@ -258,12 +282,12 @@ end $$;
 -- com_entrega diz se a encomenda é entregue (sem expor o endereço).
 drop function if exists status_pedido(text);
 create function status_pedido(p_codigo text)
-returns table (status text, senha int, tipo text, mesa int, itens jsonb, totais jsonb, retirada_em timestamptz, motivo_recusa text, com_entrega boolean)
+returns table (status text, senha int, tipo text, mesa int, itens jsonb, totais jsonb, retirada_em timestamptz, motivo_recusa text, com_entrega boolean, pagamento text)
 language sql
 security definer
 set search_path = public
 as $$
-  select status, senha, tipo, mesa, itens, totais, retirada_em, motivo_recusa, entrega is not null
+  select status, senha, tipo, mesa, itens, totais, retirada_em, motivo_recusa, entrega is not null, pagamento
   from pedidos where codigo = upper(p_codigo)
 $$;
 
@@ -276,7 +300,7 @@ set search_path = public
 as $$
   select retirada_em, count(*)::int
   from pedidos
-  where tipo = 'encomenda' and status <> 'recusado'
+  where tipo = 'encomenda' and status not in ('recusado', 'cancelado')
     and retirada_em >= p_de and retirada_em < p_ate + 1
   group by retirada_em
 $$;

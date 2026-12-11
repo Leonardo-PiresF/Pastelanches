@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { LOJA, MOTIVOS_RECUSA, etapasDe, temEntrega } from '../../lib/config.js'
-import { brl, senhaDe, mensagemCliente, mensagemMotoboy, nomeItem, notaPedido, quando, tituloPedido } from '../../lib/formato.js'
+import { ENCERRADOS, LOJA, MOTIVOS_CANCELAMENTO, MOTIVOS_RECUSA, etapasDe, pagamentoDe, preparoDe, temEntrega } from '../../lib/config.js'
+import { brl, senhaDe, mensagemCliente, mensagemMotoboy, linkMapa, nomeItem, notaPedido, quando, tituloPedido } from '../../lib/formato.js'
 import { horaDe } from '../../lib/tempo.js'
 import { abrirWhatsApp, compartilharWhatsApp } from '../../lib/whatsapp.js'
 import { imprimirPedido } from '../../lib/impressao.js'
@@ -22,7 +22,26 @@ const PROXIMO_COZINHA = {
 }
 
 const rotuloStatus = (p) =>
-  p.status === 'recusado' ? 'Recusado' : etapasDe(p).find(([s]) => s === p.status)?.[1] ?? p.status
+  ({ recusado: 'Recusado', cancelado: 'Cancelado' })[p.status] ?? etapasDe(p).find(([s]) => s === p.status)?.[1] ?? p.status
+
+// Resumo do que a produção tem pela frente: "Frito 30 · Congelado 2".
+function resumoPreparo(itens) {
+  const soma = new Map()
+  itens.forEach((it) => {
+    const tipo = preparoDe(it)
+    if (!tipo) return
+    const atual = soma.get(tipo.nome) ?? { ...tipo, qtd: 0 }
+    soma.set(tipo.nome, { ...atual, qtd: atual.qtd + it.qtd })
+  })
+  return [...soma.values()]
+}
+
+// Itens agrupados pelo jeito de fazer, para a equipe separar a produção.
+const ORDEM = ['congelado', 'assado', 'frito', 'individual']
+const posicao = (it) => {
+  const i = ORDEM.indexOf(preparoDe(it)?.classe)
+  return i < 0 ? ORDEM.length : i
+}
 
 // Motoboy: com a lista cadastrada no painel, escolhe quem leva; sem lista, o WhatsApp pergunta.
 function Motoboy({ pedido, motoboys }) {
@@ -47,22 +66,33 @@ function Motoboy({ pedido, motoboys }) {
 }
 
 export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, motoboys = [] }) {
-  const [recusando, setRecusando] = useState(false)
-  const [motivo, setMotivo] = useState(MOTIVOS_RECUSA[0])
+  // "recusar" antes de começar, "cancelar" depois; os dois pedem o motivo.
+  const [encerrando, setEncerrando] = useState(null)
+  const [motivo, setMotivo] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   let proximo = (cozinha ? PROXIMO_COZINHA : PROXIMO)[p.tipo][p.status]
   if (!cozinha && p.tipo === 'encomenda' && temEntrega(p)) {
     proximo = { preparo: ['pronto', 'Saiu para entrega'], pronto: ['finalizado', 'Entregue'] }[p.status] ?? proximo
   }
-  const encerrado = p.status === 'finalizado' || p.status === 'recusado'
+  const encerrado = ENCERRADOS.includes(p.status)
+  const podeRecusar = p.status === 'novo' || p.status === 'aceito'
+  const motivos = encerrando === 'recusado' ? MOTIVOS_RECUSA : MOTIVOS_CANCELAMENTO
+  const resumo = resumoPreparo(p.itens)
+  const itens = [...p.itens].sort((a, b) => posicao(a) - posicao(b))
+  const pagamento = pagamentoDe(p)
+
+  function abrirEncerramento(status) {
+    setEncerrando(status)
+    setMotivo((status === 'recusado' ? MOTIVOS_RECUSA : MOTIVOS_CANCELAMENTO)[0])
+  }
 
   async function mudar(campos) {
     setOcupado(true)
     setErro('')
     try {
       await aoAtualizar(p.id, campos)
-      setRecusando(false)
+      setEncerrando(null)
     } catch (e) {
       setErro(e.message)
     } finally {
@@ -83,10 +113,17 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
         <span className="etiqueta-status">{rotuloStatus(p)}</span>
       </header>
 
+      {resumo.length > 0 && (
+        <p className="resumo-preparo">
+          {resumo.map((r) => <span key={r.nome} className={`selo-preparo ${r.classe}`}>{r.nome} · {r.qtd}</span>)}
+        </p>
+      )}
+
       <ul className="cartao-pedido-itens">
-        {p.itens.map((it, i) => (
+        {itens.map((it, i) => (
           <li key={i}>
             <b>{it.qtd}x</b> {nomeItem(it)}
+            {preparoDe(it) && <span className={`selo-preparo ${preparoDe(it).classe}`}>{preparoDe(it).nome}</span>}
             {it.obs && <em>obs: {it.obs}</em>}
           </li>
         ))}
@@ -94,12 +131,17 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
 
       {!cozinha && p.entrega && (
         <p className="cartao-pedido-entrega">
-          {p.entrega.endereco}, {p.entrega.bairro}<br />
-          {p.entrega.pagamento}{p.entrega.troco && `, troco para ${p.entrega.troco}`} · {p.cliente.telefone}
+          <a href={linkMapa(p.entrega)} target="_blank" rel="noreferrer">{p.entrega.endereco}, {p.entrega.bairro}</a><br />
+          {p.cliente.telefone}
+        </p>
+      )}
+      {!cozinha && pagamento && (
+        <p className="cartao-pedido-pagamento">
+          Pagamento: <b>{pagamento}</b>{p.entrega?.troco && `, troco para ${p.entrega.troco}`}
         </p>
       )}
       {p.observacoes && <p className="cartao-pedido-obs">Obs.: {p.observacoes}</p>}
-      {p.motivo_recusa && <p className="cartao-pedido-obs">Recusado: {p.motivo_recusa}</p>}
+      {p.motivo_recusa && <p className="cartao-pedido-obs">{rotuloStatus(p)}: {p.motivo_recusa}</p>}
 
       {!cozinha && (
         <p className="cartao-pedido-total">
@@ -108,18 +150,18 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
         </p>
       )}
 
-      {recusando ? (
+      {encerrando ? (
         <div className="cartao-pedido-recusa">
           <label>
-            Motivo
+            {encerrando === 'recusado' ? 'Motivo da recusa' : 'Motivo do cancelamento'}
             <select value={motivo} onChange={(e) => setMotivo(e.target.value)}>
-              {MOTIVOS_RECUSA.map((m) => <option key={m}>{m}</option>)}
+              {motivos.map((m) => <option key={m}>{m}</option>)}
             </select>
           </label>
           <div className="linha-botoes">
-            <button type="button" className="botao botao-secundario" onClick={() => setRecusando(false)}>Voltar</button>
-            <button type="button" className="botao" disabled={ocupado} onClick={() => mudar({ status: 'recusado', motivo_recusa: motivo })}>
-              Recusar pedido
+            <button type="button" className="botao botao-secundario" onClick={() => setEncerrando(null)}>Voltar</button>
+            <button type="button" className="botao botao-perigo" disabled={ocupado} onClick={() => mudar({ status: encerrando, motivo_recusa: motivo })}>
+              {encerrando === 'recusado' ? 'Recusar pedido' : 'Cancelar pedido'}
             </button>
           </div>
         </div>
@@ -143,8 +185,11 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
               Avisar cliente
             </button>
           )}
-          {(p.status === 'novo' || p.status === 'aceito') && (
-            <button type="button" className="botao-texto" onClick={() => setRecusando(true)}>Recusar</button>
+          {podeRecusar && (
+            <button type="button" className="botao-texto" onClick={() => abrirEncerramento('recusado')}>Recusar</button>
+          )}
+          {!podeRecusar && !encerrado && (
+            <button type="button" className="botao-texto" onClick={() => abrirEncerramento('cancelado')}>Cancelar pedido</button>
           )}
           </>}
         </div>

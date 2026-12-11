@@ -32,20 +32,25 @@ export async function liberarSom() {
 
 export const somLiberado = () => contexto?.state === 'running'
 
-// Dois toques curtos, sem arquivo de áudio.
+// Três toques fortes, sem arquivo de áudio. Onda quadrada no volume máximo soa bem mais alto
+// que o tom puro; o compressor segura o pico para não distorcer na caixa de som.
 export function tocarAviso() {
   try {
     if (!somLiberado()) return
     const ctx = contexto
-    ;[0, 0.25].forEach((t) => {
+    const saida = ctx.createDynamicsCompressor()
+    saida.connect(ctx.destination)
+    ;[[0, 988], [0.3, 1319], [0.6, 988]].forEach(([t, freq]) => {
       const osc = ctx.createOscillator()
       const vol = ctx.createGain()
-      osc.frequency.value = 880
-      vol.gain.setValueAtTime(0.25, ctx.currentTime + t)
-      vol.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2)
-      osc.connect(vol).connect(ctx.destination)
+      osc.type = 'square'
+      osc.frequency.value = freq
+      vol.gain.setValueAtTime(1, ctx.currentTime + t)
+      vol.gain.setValueAtTime(1, ctx.currentTime + t + 0.18)
+      vol.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.26)
+      osc.connect(vol).connect(saida)
       osc.start(ctx.currentTime + t)
-      osc.stop(ctx.currentTime + t + 0.2)
+      osc.stop(ctx.currentTime + t + 0.26)
     })
   } catch {
     // navegador sem áudio liberado: o contador da aba continua avisando

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LOJA } from '../../lib/config.js'
+import { LOJA, pagamentoDe, preparoDe } from '../../lib/config.js'
 import { buscarPedido } from '../../lib/db.js'
 import { brl, nomeItem, quando, senhaDe, tituloPedido } from '../../lib/formato.js'
 import '../../styles/cupom.css'
@@ -7,6 +7,20 @@ import '../../styles/cupom.css'
 // Cupom de 80mm. Dentro do painel, roda num iframe escondido e imprime sozinho.
 // Aberto direto no navegador, mostra o botão.
 const embutido = window.self !== window.top
+
+// Itens em blocos pelo jeito de fazer (congelado, assado, frito, salgado individual), para a
+// equipe separar a produção. O que não tem tipo (bebida, lanche) fica no fim, em "Outros".
+const ORDEM = ['Congelado', 'Assado', 'Frito', 'Salgado individual']
+
+function blocos(itens) {
+  const grupos = new Map()
+  itens.forEach((it) => {
+    const nome = preparoDe(it)?.nome ?? 'Outros'
+    grupos.set(nome, [...(grupos.get(nome) ?? []), it])
+  })
+  const pos = (n) => (ORDEM.includes(n) ? ORDEM.indexOf(n) : ORDEM.length)
+  return [...grupos].sort(([a], [b]) => pos(a) - pos(b))
+}
 
 export default function Cupom({ codigo, cozinha = false }) {
   const [pedido, setPedido] = useState(undefined)
@@ -49,21 +63,28 @@ export default function Cupom({ codigo, cozinha = false }) {
         {!cozinha && p.entrega && (
           <p>
             {p.entrega.endereco}<br />
-            {p.entrega.bairro}<br />
-            <b>{p.entrega.pagamento}{p.entrega.troco && ` · troco p/ ${p.entrega.troco}`}</b>
+            {p.entrega.bairro}
           </p>
+        )}
+        {!cozinha && pagamentoDe(p) && (
+          <p className="cupom-pagamento">PAGAMENTO: {pagamentoDe(p).toUpperCase()}{p.entrega?.troco && ` · TROCO P/ ${p.entrega.troco}`}</p>
         )}
         {p.retirada_em && <p><b>{p.entrega ? 'ENTREGA' : 'RETIRADA'} {quando(p.retirada_em).toUpperCase()}</b></p>}
         <hr />
-        <ul>
-          {p.itens.map((it, i) => (
-            <li key={i}>
-              <span><b>{it.qtd}x</b> {nomeItem(it)}</span>
-              {!cozinha && <span>{brl(it.preco * it.qtd)}</span>}
-              {it.obs && <em>» {it.obs}</em>}
-            </li>
-          ))}
-        </ul>
+        {blocos(p.itens).map(([grupo, itens], g, todos) => (
+          <section key={grupo}>
+            {(todos.length > 1 || grupo !== 'Outros') && <p className="cupom-grupo">{grupo.toUpperCase()}</p>}
+            <ul>
+              {itens.map((it, i) => (
+                <li key={i}>
+                  <span><b>{it.qtd}x</b> {nomeItem(it)}</span>
+                  {!cozinha && <span>{brl(it.preco * it.qtd)}</span>}
+                  {it.obs && <em>» {it.obs}</em>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
         {!cozinha && (
           <>
             <hr />

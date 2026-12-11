@@ -2,12 +2,13 @@ import { supabase, temSupabase } from './supabase.js'
 import { AGENDA_PADRAO, BANNER_PADRAO, BAIRROS, PRODUTOS, PROMOCOES } from '../data/cardapio.js'
 import { recalcularItens, somar } from './pedido.js'
 import { diaDe, momento, somarDias } from './tempo.js'
+import { PAGAMENTOS, valePedido } from './config.js'
 
 // Camada única de dados. Com as variáveis do Supabase, usa o banco.
 // Sem elas, roda em modo demonstração com tudo guardado no navegador.
 export const modoDemo = !temSupabase
 
-const CHAVE = 'pastelanches:demo-v5'
+const CHAVE = 'pastelanches:demo-v6'
 const EVENTO = 'pastelanches:mudou'
 
 function lerDemo() {
@@ -85,6 +86,14 @@ export async function salvarProduto(id, campos) {
   return gravar('produtos', (d) => trocarNaLista(d.produtos, 'id', id, campos), () => supabase.from('produtos').update(campos).eq('id', id))
 }
 
+export async function criarProduto(produto) {
+  return gravar('produtos', (d) => d.produtos.push(produto), () => supabase.from('produtos').insert(produto))
+}
+
+export async function removerProduto(id) {
+  return gravar('produtos', (d) => { d.produtos = d.produtos.filter((p) => p.id !== id) }, () => supabase.from('produtos').delete().eq('id', id))
+}
+
 export async function salvarPromocao(promo) {
   return gravar('promocoes', (d) => trocarNaLista(d.promocoes, 'id', promo.id, promo), () => supabase.from('promocoes').upsert(promo))
 }
@@ -148,6 +157,8 @@ function criarPedidoDemo(p) {
   const dados = lerDemo()
   if (!p.cliente?.nome?.trim()) throw new Error('informe o nome')
   if (String(p.cliente.telefone || '').replace(/\D/g, '').length < 10) throw new Error('informe um WhatsApp válido')
+  const pagamento = p.pagamento ?? p.entrega?.pagamento
+  if (!PAGAMENTOS.includes(pagamento)) throw new Error('escolha a forma de pagamento')
   if (p.tipo !== 'encomenda' && !dados.loja.cozinha_aberta) throw new Error('a cozinha está fechada agora')
 
   const itens = recalcularItens(p.itens, p.tipo, dados)
@@ -159,9 +170,9 @@ function criarPedidoDemo(p) {
     taxa = bairro.taxa
   }
   if (p.tipo === 'encomenda') {
-    const ocupados = dados.pedidos.filter((x) => x.tipo === 'encomenda' && x.status !== 'recusado' && x.retirada_em === p.retirada_em)
+    const ocupados = dados.pedidos.filter((x) => x.tipo === 'encomenda' && valePedido(x) && x.retirada_em === p.retirada_em)
     if (ocupados.length >= dados.loja.agenda.limite) throw new Error('esse horário acabou de lotar, escolha outro')
-    const deForno = p.itens.some((it) => dados.produtos.find((x) => x.id === it.produto_id)?.categoria === 'forno')
+    const deForno = itens.some((it) => it.preparo === 'assado')
     if (deForno && diaDe(new Date(p.retirada_em)) <= diaDe()) throw new Error('salgados de forno só a partir de amanhã')
   }
 
@@ -181,6 +192,7 @@ function criarPedidoDemo(p) {
     totais: somar(itens, taxa),
     retirada_em: p.tipo === 'encomenda' ? p.retirada_em : null,
     observacoes: p.observacoes || null,
+    pagamento,
     motivo_recusa: null,
     criado_em: new Date().toISOString()
   }
@@ -207,7 +219,7 @@ export async function horariosOcupados(de, ate) {
     const fim = momento(somarDias(ate, 1), '00:00').getTime()
     const contagem = {}
     lerDemo().pedidos
-      .filter((p) => p.tipo === 'encomenda' && p.status !== 'recusado' && new Date(p.retirada_em).getTime() < fim)
+      .filter((p) => p.tipo === 'encomenda' && valePedido(p) && new Date(p.retirada_em).getTime() < fim)
       .forEach((p) => { contagem[p.retirada_em] = (contagem[p.retirada_em] ?? 0) + 1 })
     return Object.entries(contagem).map(([retirada_em, qtd]) => ({ retirada_em, qtd }))
   }
@@ -242,7 +254,7 @@ export async function listarVendas(de, ate) {
   if (modoDemo) return lerDemo().pedidos.filter((p) => p.criado_em >= ini && p.criado_em < fim)
   const { data, error } = await supabase
     .from('pedidos')
-    .select('tipo, status, itens, totais, entrega, criado_em, motivo_recusa')
+    .select('tipo, status, itens, totais, entrega, pagamento, criado_em, motivo_recusa')
     .gte('criado_em', ini)
     .lt('criado_em', fim)
     .order('criado_em')

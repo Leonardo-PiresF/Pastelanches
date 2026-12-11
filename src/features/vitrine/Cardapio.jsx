@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import Foto from '../../components/Foto.jsx'
 import Icone from '../../components/Icone.jsx'
-import { CATEGORIAS } from '../../lib/config.js'
 import { brl } from '../../lib/formato.js'
 import { precoInicial, precoInicialOriginal } from '../../lib/pedido.js'
 
@@ -21,14 +20,12 @@ function Preco({ produto: p, curto = false }) {
 
 const normalizar = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
-const NOME_CATEGORIA = Object.fromEntries([...CATEGORIAS.cardapio, ...CATEGORIAS.festa].map((c) => [c.id, c.nome]))
-
 // Tudo que o cliente pode digitar para achar o item: nome, ingredientes, categoria,
 // sabores (maracujá acha o suco, calabresa acha a pizza) e tamanhos (lata acha o refri).
 const textoDe = (p) => normalizar([
   p.nome ?? p.titulo,
   p.descricao ?? p.texto,
-  NOME_CATEGORIA[p.categoria],
+  p.categoriaNome,
   ...(p.sabores?.opcoes ?? []),
   ...Object.values(p.sabores?.descricoes ?? {}),
   ...(p.tamanhos ?? []).map((t) => t.nome)
@@ -161,8 +158,8 @@ export function AtalhosFesta({ categorias }) {
   )
 }
 
-export function Listas({ produtos, aoEscolher }) {
-  return CATEGORIAS.cardapio.map((cat) => {
+export function Listas({ categorias, produtos, aoEscolher }) {
+  return categorias.map((cat) => {
     const lista = produtos.filter((p) => p.categoria === cat.id)
     if (!lista.length) return null
     return (

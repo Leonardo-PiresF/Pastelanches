@@ -1,10 +1,11 @@
+import { valePedido } from '../../lib/config.js'
 import CartaoPedido from './CartaoPedido.jsx'
 import { Vazio } from '../../components/Estado.jsx'
 import { diaDaSemana, diaDe, rotuloDia, SEMANA } from '../../lib/tempo.js'
 
 function producao(lista) {
   const total = {}
-  lista.filter((p) => p.status !== 'recusado').forEach((p) =>
+  lista.filter(valePedido).forEach((p) =>
     p.itens.forEach((it) => { total[it.nome] = (total[it.nome] ?? 0) + it.qtd }))
   return Object.entries(total).sort((a, b) => b[1] - a[1])
 }

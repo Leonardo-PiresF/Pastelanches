@@ -81,7 +81,7 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
   gap: 10px;
 }
 .cartao-pedido.status-novo { border-color: var(--selo); border-width: 2px; }
-.cartao-pedido.status-recusado, .cartao-pedido.status-finalizado { opacity: .75; }
+.cartao-pedido.status-recusado, .cartao-pedido.status-cancelado, .cartao-pedido.status-finalizado { opacity: .75; }
 .cartao-pedido header { display: flex; align-items: flex-start; gap: 10px; }
 .senha-mini { min-width: 48px; height: 48px; padding: 0 6px; display: grid; place-items: center; border-radius: var(--r-botao); background: var(--fritura); color: var(--papel); font: 800 var(--t-25) var(--titulo); font-variant-numeric: tabular-nums; }
 .cartao-pedido-titulo { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
@@ -94,6 +94,20 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 .cartao-pedido-itens em { display: block; padding-left: 26px; font-size: var(--t-13); color: var(--selo-escuro); font-style: normal; font-weight: 600; }
 .cartao-pedido-entrega, .cartao-pedido-obs { padding: 8px 10px; border-radius: 10px; background: var(--massa); font-size: 14px; line-height: 1.45; }
 .cartao-pedido-total { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--filete); }
+.cartao-pedido-pagamento { font-size: 14px; }
+.cartao-pedido-pagamento b { font-weight: 800; }
+.cartao-pedido-itens .selo-preparo { margin-left: 6px; vertical-align: 1px; }
+
+/* Jeito de fazer cada item: cor fixa por tipo para a equipe reconhecer de longe */
+.resumo-preparo { display: flex; flex-wrap: wrap; gap: 6px; }
+.selo-preparo { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 12px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
+.resumo-preparo .selo-preparo { padding: 4px 9px; font-size: 13px; }
+.selo-preparo.congelado { background: #DCEBFB; color: #12457A; }
+.selo-preparo.assado { background: #FCE9CF; color: #7A4304; }
+.selo-preparo.frito { background: #FFF3C4; color: #6B5100; }
+.selo-preparo.individual { background: var(--massa); color: var(--fritura); }
+
+.botao-perigo { background: var(--selo-escuro); }
 .cartao-pedido-recusa { display: flex; flex-direction: column; gap: 10px; }
 .cartao-pedido-recusa label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
 
@@ -256,3 +270,22 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 .tabela-vendas td { padding: 8px 0; border-bottom: 1px solid var(--filete); }
 .tabela-vendas td:nth-child(2), .tabela-vendas td:nth-child(3) { text-align: right; }
 .tabela-vendas td:nth-child(3) { font-weight: 700; width: 40%; }
+
+/* Cardápio: novo item e categorias */
+.cardapio-editor .painel-bloco { margin: 6px 0 18px; }
+.editor-novo { max-width: 620px; }
+.alinhar-inicio { align-self: flex-start; }
+.linha-tamanho { display: grid; grid-template-columns: 1fr 110px auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.lista-categorias { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.lista-categorias li { display: grid; grid-template-columns: 1fr; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--filete); }
+.lista-categorias select { width: auto; }
+.acoes-categoria { display: flex; align-items: center; gap: 6px; }
+.botao-icone { width: 38px; height: 38px; border: 1px solid var(--filete); border-radius: var(--r-botao); background: var(--papel); font-size: 16px; }
+.botao-icone:disabled { opacity: .35; }
+.linha-nova-categoria { display: flex; gap: 8px; }
+.linha-nova-categoria input { flex: 1; }
+.confirmar-exclusao { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--selo-escuro); }
+.linha-produto-nome input, .linha-produto-nome select { margin-bottom: 6px; }
+@media (min-width: 900px) {
+  .lista-categorias li { grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr) 170px auto; align-items: center; }
+}

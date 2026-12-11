@@ -1,4 +1,4 @@
-import { LOJA, temEntrega } from './config.js'
+import { LOJA, pagamentoDe, preparoDe, temEntrega } from './config.js'
 import { diaDe, horaDe, rotuloDia } from './tempo.js'
 
 export const brl = (v) =>
@@ -47,14 +47,12 @@ export function notaPedido(p) {
   if (p.criado_em) L.push(quando(p.criado_em))
   L.push('', `*${p.cliente.nome}*`)
   if (p.cliente.telefone) L.push(p.cliente.telefone)
-  if (p.entrega) {
-    L.push(`${p.entrega.endereco}, ${p.entrega.bairro}`)
-    L.push(`Pagamento: ${p.entrega.pagamento}${p.entrega.troco ? `, troco para ${p.entrega.troco}` : ''}`)
-  }
+  if (p.entrega) L.push(`${p.entrega.endereco}, ${p.entrega.bairro}`)
+  if (pagamentoDe(p)) L.push(`Pagamento: ${pagamentoDe(p)}${p.entrega?.troco ? `, troco para ${p.entrega.troco}` : ''}`)
   if (p.retirada_em) L.push(`${p.entrega ? 'Entrega' : 'Retirada'}: ${quando(p.retirada_em)}`)
   L.push('', '```')
   p.itens.forEach((it) => {
-    L.push(`${it.qtd}x ${nomeItem(it)}`)
+    L.push(`${it.qtd}x ${nomeItem(it)}${preparoDe(it) ? ` [${preparoDe(it).nome.toUpperCase()}]` : ''}`)
     if (it.obs) L.push(`   obs: ${it.obs}`)
     L.push(linhaValor('', brl(it.preco * it.qtd)))
   })
@@ -66,14 +64,19 @@ export function notaPedido(p) {
   return L.join('\n')
 }
 
+// Link de busca do Google Maps; abre direto no app de mapas do celular.
+export const linkMapa = (entrega) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${entrega.endereco}, ${entrega.bairro}, Paulo Afonso - BA`)}`
+
 export function mensagemMotoboy(p) {
-  const pagar = p.entrega.pagamento === 'Dinheiro' && p.entrega.troco
+  const pagar = pagamentoDe(p) === 'Dinheiro' && p.entrega.troco
     ? `Dinheiro, levar troco para ${p.entrega.troco}`
-    : p.entrega.pagamento
+    : pagamentoDe(p)
   return [
     `*Entrega · senha ${senhaDe(p)}*`,
     `${p.cliente.nome} · ${p.cliente.telefone}`,
     `${p.entrega.endereco}, ${p.entrega.bairro}`,
+    `Mapa: ${linkMapa(p.entrega)}`,
     `Cobrar ${brl(p.totais.total)} (${pagar})`
   ].join('\n')
 }
@@ -82,6 +85,7 @@ export function mensagemMotoboy(p) {
 export function mensagemCliente(p) {
   const oi = `Olá, ${p.cliente.nome.split(' ')[0]}. Aqui é da ${LOJA.nome}.`
   if (p.status === 'recusado') return `${oi} Não conseguimos atender o pedido ${p.codigo}: ${p.motivo_recusa}. Nada foi cobrado.`
+  if (p.status === 'cancelado') return `${oi} Seu pedido ${p.codigo} foi cancelado: ${p.motivo_recusa}.`
   if (p.tipo === 'encomenda') {
     if (p.status === 'pronto') return temEntrega(p)
       ? `${oi} Sua encomenda ${p.codigo} saiu para entrega. Total ${brl(p.totais.total)}.`

@@ -83,7 +83,8 @@ const incluir = (categoria, itens) =>
   itens.forEach((item) => cardapio.push({ catalogo: 'cardapio', categoria, ...item }))
 
 incluir('pasteis', [
-  { id: 'pastel', nome: 'Pastel tradicional', descricao: 'Frito na hora', preco: 15, sabores: sabores('Sabor', SABORES_TRADICIONAL) }
+  { id: 'pastel', nome: 'Pastel tradicional', descricao: 'Frito na hora', preco: 15, sabores: sabores('Sabor', SABORES_TRADICIONAL) },
+  { id: 'pastel-vento', nome: 'Pastel de vento', descricao: 'Só a massa, sequinha e crocante', preco: 14 }
 ])
 
 incluir('especiais', [

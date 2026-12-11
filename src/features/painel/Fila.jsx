@@ -1,3 +1,4 @@
+import { ENCERRADOS } from '../../lib/config.js'
 import CartaoPedido from './CartaoPedido.jsx'
 import { Vazio } from '../../components/Estado.jsx'
 import { diaDe } from '../../lib/tempo.js'
@@ -12,7 +13,7 @@ const COLUNAS = [
 export default function Fila({ pedidos, aoAtualizar, cozinha = false, motoboys = [] }) {
   const hoje = diaDe()
   const doDia = pedidos.filter((p) => p.tipo !== 'encomenda' && diaDe(new Date(p.criado_em)) === hoje)
-  const encerrados = doDia.filter((p) => p.status === 'finalizado' || p.status === 'recusado')
+  const encerrados = doDia.filter((p) => ENCERRADOS.includes(p.status))
   const faturado = doDia.filter((p) => p.status === 'finalizado').reduce((s, p) => s + p.totais.total, 0)
 
   return (

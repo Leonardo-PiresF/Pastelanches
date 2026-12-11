@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import Pix from './Pix.jsx'
 import { Carregando, Erro } from '../../components/Estado.jsx'
-import { LOJA, etapasDe, temEntrega } from '../../lib/config.js'
+import { ENCERRADOS, LOJA, etapasDe, temEntrega, valePedido } from '../../lib/config.js'
 import { brl, nomeItem, quando, senhaDe, tituloPedido } from '../../lib/formato.js'
 import { statusPedido } from '../../lib/db.js'
 import '../../styles/vitrine.css'
 
-const ENCERRADO = ['finalizado', 'recusado']
 
 // Aviso quando o status muda: toque curto e vibração. Só funciona com a página aberta,
 // e o navegador libera o som depois que a pessoa toca na tela pelo menos uma vez.
@@ -31,6 +30,7 @@ function avisar() {
 
 function instrucao(p) {
   if (p.status === 'recusado') return `A loja não conseguiu atender: ${p.motivo_recusa}. Nada foi cobrado.`
+  if (p.status === 'cancelado') return `Pedido cancelado: ${p.motivo_recusa}. Qualquer dúvida, chame a loja no WhatsApp.`
   if (p.tipo === 'encomenda') {
     const entrega = temEntrega(p)
     if (p.status === 'novo') return `A loja vai confirmar sua encomenda pelo WhatsApp. O pagamento é na ${entrega ? 'entrega' : 'retirada'}, ou por Pix aqui embaixo.`
@@ -65,7 +65,7 @@ export default function Senha({ codigo }) {
         if (!vivo) return
         setPedido(p)
         setErro('')
-        if (p && !ENCERRADO.includes(p.status)) timer = setTimeout(consultar, 6000)
+        if (p && !ENCERRADOS.includes(p.status)) timer = setTimeout(consultar, 6000)
       } catch (e) {
         if (!vivo) return
         setErro(e.message)
@@ -92,11 +92,11 @@ export default function Senha({ codigo }) {
     <main className="senha-tela">
       <a href="#/" className="voltar">Voltar ao cardápio</a>
 
-      <section className={`senha-card ${p.status === 'recusado' ? 'recusado' : ''}`} aria-live="polite">
+      <section className={`senha-card ${valePedido(p) ? '' : 'recusado'}`} aria-live="polite">
         <span className="rotulo">{tituloPedido(p)} · Sua senha</span>
         <b className="senha-numero">{senhaDe(p)}</b>
         <p>{instrucao(p)}</p>
-        {p.status !== 'recusado' && (
+        {valePedido(p) && (
           <ol className="andamento" aria-label="Andamento">
             {etapas.map(([s, nome], i) => (
               <li key={s} className={i <= posicao ? 'feito' : ''} aria-current={i === posicao ? 'step' : undefined}>{nome}</li>
@@ -105,7 +105,7 @@ export default function Senha({ codigo }) {
         )}
       </section>
 
-      {!ENCERRADO.includes(p.status) && (
+      {!ENCERRADOS.includes(p.status) && (
         <p className="aviso-aberta">Deixe esta página aberta: ela toca e vibra quando o pedido mudar de etapa.</p>
       )}
       {erro && <p className="aviso-conexao" role="status">Sem conexão. Tentando atualizar…</p>}
@@ -123,7 +123,7 @@ export default function Senha({ codigo }) {
         <p className="linha-total total"><span>Total</span><b>{brl(p.totais.total)}</b></p>
       </section>
 
-      {!ENCERRADO.includes(p.status) && <Pix pedido={p} codigo={codigo} />}
+      {!ENCERRADOS.includes(p.status) && (p.pagamento ?? 'Pix') === 'Pix' && <Pix pedido={p} codigo={codigo} />}
 
       {avaliar && (
         <a className="botao botao-largo avaliar" href={LOJA.linkAvaliacao} target="_blank" rel="noopener noreferrer">

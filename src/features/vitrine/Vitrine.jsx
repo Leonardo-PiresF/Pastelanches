@@ -12,7 +12,7 @@ import { Carregando, Erro } from '../../components/Estado.jsx'
 import Icone from '../../components/Icone.jsx'
 import Topo from '../../components/Topo.jsx'
 import { BANNER_PADRAO } from '../../data/cardapio.js'
-import { CATEGORIAS, LOJA, arquivo } from '../../lib/config.js'
+import { LOJA, arquivo, categoriasDe } from '../../lib/config.js'
 import { brl } from '../../lib/formato.js'
 import { pedidoEmAndamento } from '../../lib/meusPedidos.js'
 import { comPromocao, promocoesDeHoje, promocoesFuturas } from '../../lib/pedido.js'
@@ -41,19 +41,21 @@ export default function Vitrine() {
   const vitrine = useMemo(() => {
     if (!dados) return null
     const hoje = promocoesDeHoje(dados.promocoes)
+    const categorias = categoriasDe(dados.loja)
+    const nomes = Object.fromEntries([...categorias.cardapio, ...categorias.festa].map((c) => [c.id, c.nome]))
     const deHoje = (catalogo) => dados.produtos
       .filter((p) => p.catalogo === catalogo && p.disponivel)
-      .map((p) => comPromocao(p, hoje.filter((x) => x.tipo === 'preco')))
+      .map((p) => ({ ...comPromocao(p, hoje.filter((x) => x.tipo === 'preco')), categoriaNome: nomes[p.categoria] }))
     const produtos = deHoje('cardapio')
     const festa = deHoje('festa')
     return {
       festa,
-      categoriasFesta: CATEGORIAS.festa.filter((c) => festa.some((p) => p.categoria === c.id)),
+      categoriasFesta: categorias.festa.filter((c) => festa.some((p) => p.categoria === c.id)),
       produtos,
       destaques: produtos.filter((p) => p.destaque && p.foto),
       promocoes: hoje,
       futuras: promocoesFuturas(dados.promocoes),
-      categorias: CATEGORIAS.cardapio.filter((c) => produtos.some((p) => p.categoria === c.id))
+      categorias: categorias.cardapio.filter((c) => produtos.some((p) => p.categoria === c.id))
     }
   }, [dados])
 
@@ -183,7 +185,7 @@ export default function Vitrine() {
               <AtalhosFesta categorias={vitrine.categoriasFesta} />
               <MaisPedidos produtos={vitrine.destaques} aoEscolher={escolherProduto} />
 
-              <Listas produtos={vitrine.produtos} aoEscolher={escolherProduto} />
+              <Listas categorias={vitrine.categorias} produtos={vitrine.produtos} aoEscolher={escolherProduto} />
             </>
           )}
         </main>
@@ -217,6 +219,7 @@ export default function Vitrine() {
         aoFechar={() => setCheckout(false)}
         carrinho={carrinho}
         modo={modo}
+        aoMudarModo={setModo}
         bairros={bairros}
         cozinhaAberta={cozinhaAberta}
       />

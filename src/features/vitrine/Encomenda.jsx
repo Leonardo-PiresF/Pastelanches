@@ -6,7 +6,7 @@ import { useCatalogo } from '../../hooks/useCatalogo.js'
 import { useCarrinho } from '../../hooks/useCarrinho.js'
 import { useFeriados } from '../../hooks/useFeriados.js'
 import { irPara } from '../../hooks/useRota.js'
-import { CATEGORIAS, PAGAMENTOS, arquivo } from '../../lib/config.js'
+import { PAGAMENTOS, arquivo, categoriasDe } from '../../lib/config.js'
 import { brl, mascaraTelefone, somenteDigitos } from '../../lib/formato.js'
 import { montarDias } from '../../lib/agenda.js'
 import { criarPedido, horariosOcupados } from '../../lib/db.js'
@@ -42,11 +42,13 @@ export default function Encomenda({ categoria }) {
   const produtos = useMemo(() => {
     if (!dados) return []
     const promos = promocoesDeHoje(dados.promocoes).filter((p) => p.tipo === 'preco')
-    return dados.produtos.filter((p) => p.catalogo === 'festa' && p.disponivel).map((p) => comPromocao(p, promos))
+    const nomes = Object.fromEntries(categoriasDe(dados.loja).festa.map((c) => [c.id, c]))
+    return dados.produtos.filter((p) => p.catalogo === 'festa' && p.disponivel)
+      .map((p) => ({ ...comPromocao(p, promos), assado: nomes[p.categoria]?.preparo === 'assado' }))
   }, [dados])
 
   // Com salgado de forno na encomenda, a retirada só pode ser a partir de amanhã.
-  const deForno = carrinho.itens.some((it) => produtos.find((p) => p.id === it.produto_id)?.categoria === 'forno')
+  const deForno = carrinho.itens.some((it) => produtos.find((p) => p.id === it.produto_id)?.assado)
 
   const dias = useMemo(() => (dados
     ? montarDias({ agenda: dados.loja.agenda, especiais: dados.especiais, feriados, ocupados, quantos: DIAS_A_FRENTE, deForno })
@@ -68,7 +70,7 @@ export default function Encomenda({ categoria }) {
   if (carregando) return <Carregando texto="Abrindo as encomendas…" />
   if (!dados) return <Erro texto={erro} aoTentar={recarregar} />
 
-  const categorias = CATEGORIAS.festa.filter((c) => produtos.some((p) => p.categoria === c.id))
+  const categorias = categoriasDe(dados.loja).festa.filter((c) => produtos.some((p) => p.categoria === c.id))
   const quantos = (id) => carrinho.itens.find((it) => it.produto_id === id)?.qtd ?? 0
   const mudar = (produto, qtd) => {
     const atual = quantos(produto.id)
@@ -97,6 +99,7 @@ export default function Encomenda({ categoria }) {
         cliente: { nome: f.nome.trim(), telefone: f.telefone },
         itens: carrinho.itens.map(paraEnvio),
         retirada_em: horario.iso,
+        pagamento: f.pagamento,
         entrega: f.entrega
           ? { bairro: f.bairro, endereco: f.endereco.trim(), pagamento: f.pagamento, troco: f.pagamento === 'Dinheiro' ? f.troco.trim() : null }
           : null,
@@ -180,15 +183,17 @@ export default function Encomenda({ categoria }) {
                   </select>
                 </label>
                 <label>Endereço<input value={f.endereco} onChange={mudarCampo('endereco')} autoComplete="street-address" placeholder="Rua, número e referência" maxLength={160} /></label>
-                <fieldset>
-                  <legend>Pagamento</legend>
-                  <div className="opcoes">
-                    {PAGAMENTOS.map((p) => <button key={p} type="button" aria-pressed={f.pagamento === p} onClick={() => setF({ ...f, pagamento: p })}>{p}</button>)}
-                  </div>
-                </fieldset>
-                {f.pagamento === 'Dinheiro' && (
-                  <label>Troco para quanto?<input inputMode="decimal" value={f.troco} onChange={mudarCampo('troco')} placeholder="Ex.: 100" maxLength={10} /></label>
-                )}
+              </div>
+            )}
+            <fieldset className="formulario">
+              <legend>Pagamento</legend>
+              <div className="opcoes">
+                {PAGAMENTOS.map((p) => <button key={p} type="button" aria-pressed={f.pagamento === p} onClick={() => setF({ ...f, pagamento: p })}>{p}</button>)}
+              </div>
+            </fieldset>
+            {f.entrega && f.pagamento === 'Dinheiro' && (
+              <div className="formulario">
+                <label>Troco para quanto?<input inputMode="decimal" value={f.troco} onChange={mudarCampo('troco')} placeholder="Ex.: 100" maxLength={10} /></label>
               </div>
             )}
           </section>

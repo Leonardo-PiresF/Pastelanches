@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Carregando, Erro } from '../../components/Estado.jsx'
 import { TIPO, brl } from '../../lib/formato.js'
+import { pagamentoDe, valePedido } from '../../lib/config.js'
 import { listarVendas } from '../../lib/db.js'
 import { diaDe, horaDe, rotuloDia, somarDias } from '../../lib/tempo.js'
 
@@ -45,7 +46,7 @@ function anterior(de, ate, periodo) {
 }
 
 function resumir(pedidos) {
-  const validos = pedidos.filter((p) => p.status !== 'recusado')
+  const validos = pedidos.filter(valePedido)
   const total = validos.reduce((s, p) => s + Number(p.totais.total), 0)
   const taxas = validos.reduce((s, p) => s + Number(p.totais.taxa || 0), 0)
   const contar = (chave, valor = () => 1) => validos.reduce((m, p) => {
@@ -65,14 +66,14 @@ function resumir(pedidos) {
     taxas,
     pedidos: validos.length,
     ticket: validos.length ? total / validos.length : 0,
-    recusados: pedidos.filter((p) => p.status === 'recusado'),
+    recusados: pedidos.filter((p) => !valePedido(p)),
     porTipo: Object.keys(TIPO).map((t) => {
       const lista = validos.filter((p) => p.tipo === t)
       return { tipo: t, qtd: lista.length, total: lista.reduce((s, p) => s + Number(p.totais.total), 0) }
     }),
     porHora: contar((p) => horaDe(p.criado_em).slice(0, 2)),
     porDia: contar((p) => diaDe(new Date(p.criado_em)), (p) => Number(p.totais.total)),
-    pagamento: contar((p) => p.entrega?.pagamento),
+    pagamento: contar(pagamentoDe),
     bairros: contar((p) => p.entrega?.bairro),
     itens: Object.entries(itens).sort((a, b) => b[1].qtd - a[1].qtd)
   }
@@ -142,7 +143,7 @@ export default function Vendas() {
       </div>
       <p className="dica">
         {umDia ? dataBr(de) : `${dataBr(de)} a ${dataBr(ate)}`} · vendas feitas pelo site (mesa, retirada, delivery e encomendas).
-        Pedidos recusados não entram no total. Venda direta no caixa, sem pedido no sistema, não aparece aqui.
+        Pedidos recusados e cancelados não entram no total. Venda direta no caixa, sem pedido no sistema, não aparece aqui.
       </p>
 
       {estado.erro && <Erro texto={estado.erro} />}
@@ -196,20 +197,20 @@ export default function Vendas() {
             </section>
 
             <section className="painel-bloco">
-              <h2>Pagamento no delivery</h2>
+              <h2>Formas de pagamento</h2>
               <Barras rotulo="Formas de pagamento" linhas={Object.entries(r.pagamento).sort((x, y) => y[1] - x[1])} formatar={(v) => `${v} ${v === 1 ? 'pedido' : 'pedidos'}`} />
-              <p className="dica">Mesa, retirada e encomenda pagam no caixa ou por Pix, sem registro da forma aqui.</p>
+              <p className="dica">É a forma que o cliente escolheu ao pedir.</p>
             </section>
 
             <section className="painel-bloco">
-              <h2>Recusados</h2>
+              <h2>Recusados e cancelados</h2>
               {r.recusados.length ? (
                 <ul className="lista-simples">
                   {r.recusados.map((p, i) => (
-                    <li key={i}><span>{TIPO[p.tipo]} · {brl(p.totais.total)}</span><small>{p.motivo_recusa}</small></li>
+                    <li key={i}><span>{TIPO[p.tipo]} · {brl(p.totais.total)}</span><small>{p.status === 'cancelado' ? 'Cancelado' : 'Recusado'}: {p.motivo_recusa}</small></li>
                   ))}
                 </ul>
-              ) : <p className="dica">Nenhum pedido recusado.</p>}
+              ) : <p className="dica">Nenhum pedido recusado ou cancelado.</p>}
             </section>
           </div>
         </>

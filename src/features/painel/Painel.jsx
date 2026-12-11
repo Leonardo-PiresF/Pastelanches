@@ -104,7 +104,7 @@ function Area({ aba, papel, aoSair }) {
   } else {
     const { produtos, promocoes, loja, especiais, bairros } = catalogo.dados
     conteudo = {
-      cardapio: <Cardapio produtos={produtos} />,
+      cardapio: <Cardapio produtos={produtos} loja={loja} />,
       promocoes: <Promocoes promocoes={promocoes} produtos={produtos} loja={loja} />,
       agenda: <Agenda loja={loja} especiais={especiais} />,
       loja: <Loja bairros={bairros} loja={loja} />

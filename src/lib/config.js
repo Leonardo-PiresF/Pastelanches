@@ -46,23 +46,26 @@ export const recorteDe = (foto) => (BANNERS[foto] ? foto.replace('.webp', '-m.we
 
 export const PAGAMENTOS = ['Pix', 'Dinheiro', 'Cartão']
 
+// Categorias de fábrica. A loja cria e edita as dela no painel (ficam em loja.categorias);
+// enquanto não mexer, valem estas. "preparo" põe o selo no pedido; em encomenda, "assado"
+// só pode ser pedido a partir do dia seguinte.
 export const CATEGORIAS = {
   cardapio: [
     { id: 'pasteis', nome: 'Pastéis' },
     { id: 'especiais', nome: 'Pastéis especiais', dica: 'Peça pelo número. Do 01 ao 37 por R$ 28, do 38 ao 56 por R$ 32.' },
-    { id: 'salgados', nome: 'Salgados' },
+    { id: 'salgados', nome: 'Salgados', preparo: 'individual' },
     { id: 'sanduiches', nome: 'Sanduíches' },
     { id: 'panquecas', nome: 'Panquecas' },
     { id: 'pizzas', nome: 'Pizzas' },
     { id: 'lasanhas', nome: 'Lasanhas' },
     { id: 'bebidas', nome: 'Bebidas' },
-    { id: 'congelados', nome: 'Congelados', dica: 'Para fritar ou assar em casa.' }
+    { id: 'congelados', nome: 'Congelados', dica: 'Para fritar ou assar em casa.', preparo: 'congelado' }
   ],
   festa: [
-    { id: 'fritura', nome: 'Fritos' },
-    { id: 'canudos', nome: 'Canudos' },
-    { id: 'f-pasteis', nome: 'Pastéis' },
-    { id: 'forno', nome: 'Salgados de forno', dica: 'Empadas, quiches, mini pizzas e assados. Peça com pelo menos 1 dia de antecedência.' }
+    { id: 'fritura', nome: 'Fritos', preparo: 'frito' },
+    { id: 'canudos', nome: 'Canudos', preparo: 'frito' },
+    { id: 'f-pasteis', nome: 'Pastéis', preparo: 'frito' },
+    { id: 'forno', nome: 'Salgados de forno', dica: 'Empadas, quiches, mini pizzas e assados. Peça com pelo menos 1 dia de antecedência.', preparo: 'assado' }
   ]
 }
 
@@ -81,6 +84,37 @@ export const MOTIVOS_RECUSA = [
   'Loja fechando',
   'Outro motivo'
 ]
+
+export const MOTIVOS_CANCELAMENTO = [
+  'Cliente desistiu',
+  'Pedido duplicado',
+  'Item em falta',
+  'Cliente não atendeu',
+  'Outro motivo'
+]
+
+// Recusado e cancelado não contam como venda nem ocupam horário da agenda.
+export const NAO_CONTAM = ['recusado', 'cancelado']
+export const ENCERRADOS = ['finalizado', ...NAO_CONTAM]
+export const valePedido = (p) => !NAO_CONTAM.includes(p.status)
+
+// Como cada item é feito, para a equipe separar a produção de bater o olho.
+export const TIPOS_PREPARO = {
+  congelado: { nome: 'Congelado', classe: 'congelado' },
+  assado: { nome: 'Assado', classe: 'assado' },
+  frito: { nome: 'Frito', classe: 'frito' },
+  individual: { nome: 'Salgado individual', classe: 'individual' }
+}
+
+export const categoriasDe = (loja) => loja?.categorias ?? CATEGORIAS
+export const categoriaDe = (categorias, produto) => categorias[produto.catalogo]?.find((c) => c.id === produto.categoria)
+
+// O pedido guarda o preparo de cada item. Pedidos feitos antes disso só têm a categoria.
+const PREPARO_ANTIGO = Object.fromEntries([...CATEGORIAS.cardapio, ...CATEGORIAS.festa].map((c) => [c.id, c.preparo]))
+export const preparoDe = (item) => TIPOS_PREPARO['preparo' in item ? item.preparo : PREPARO_ANTIGO[item.categoria]] ?? null
+
+// Pedidos antigos guardavam o pagamento só na entrega.
+export const pagamentoDe = (p) => p.pagamento ?? p.entrega?.pagamento ?? null
 
 // Encomenda pode ser retirada ou entregue. No painel o pedido traz "entrega";
 // na página do cliente, o banco devolve só "com_entrega".

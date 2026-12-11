@@ -19,7 +19,9 @@ function lerCliente() {
   }
 }
 
-export default function Checkout({ aberto, aoFechar, carrinho, modo, bairros, cozinhaAberta }) {
+const MODOS = [['delivery', 'Delivery'], ['retirada', 'Retirar na loja'], ['mesa', 'Na mesa']]
+
+export default function Checkout({ aberto, aoFechar, carrinho, modo, aoMudarModo, bairros, cozinhaAberta }) {
   const salvo = lerCliente()
   const [f, setF] = useState({
     nome: salvo.nome ?? '',
@@ -49,6 +51,7 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, bairros, co
   const montar = () => ({
     tipo: modo,
     cliente: { nome: f.nome.trim(), telefone: f.telefone },
+    pagamento: f.pagamento,
     entrega: modo === 'delivery'
       ? { bairro: f.bairro, endereco: f.endereco.trim(), pagamento: f.pagamento, troco: f.pagamento === 'Dinheiro' ? f.troco.trim() : null }
       : null,
@@ -113,6 +116,16 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, bairros, co
       </ul>
 
       <form id="form-checkout" className="formulario" onSubmit={enviar} noValidate>
+        <h3 className="checkout-secao">Como você quer receber?</h3>
+        <div className="seletor-modo seletor-modo-checkout" role="group" aria-label="Tipo do pedido">
+          {MODOS.map(([id, nome]) => (
+            <button key={id} type="button" aria-pressed={modo === id} disabled={id === 'delivery' && !bairros.length}
+              onClick={() => { aoMudarModo(id); setErro('') }}>
+              {nome}
+            </button>
+          ))}
+        </div>
+
         <h3 className="checkout-secao">{modo === 'delivery' ? 'Entrega' : 'Seus dados'}</h3>
         <label>Seu nome<input value={f.nome} onChange={mudar('nome')} autoComplete="given-name" maxLength={60} /></label>
         <label>WhatsApp<input type="tel" inputMode="tel" autoComplete="tel-national" value={f.telefone} onChange={(e) => setF({ ...f, telefone: mascaraTelefone(e.target.value) })} placeholder="(75) 9 0000-0000" /></label>
@@ -126,24 +139,24 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, bairros, co
               </select>
             </label>
             <label>Endereço<input value={f.endereco} onChange={mudar('endereco')} autoComplete="street-address" placeholder="Rua, número e referência" maxLength={160} /></label>
-            <fieldset>
-              <legend>Pagamento</legend>
-              <div className="opcoes">
-                {PAGAMENTOS.map((p) => (
-                  <button key={p} type="button" aria-pressed={f.pagamento === p} onClick={() => setF({ ...f, pagamento: p })}>{p}</button>
-                ))}
-              </div>
-            </fieldset>
-            {f.pagamento === 'Dinheiro' && (
-              <label>Troco para quanto?<input inputMode="decimal" value={f.troco} onChange={mudar('troco')} placeholder="Ex.: 50" maxLength={10} /></label>
-            )}
           </>
+        )}
+        <fieldset>
+          <legend>Pagamento</legend>
+          <div className="opcoes">
+            {PAGAMENTOS.map((p) => (
+              <button key={p} type="button" aria-pressed={f.pagamento === p} onClick={() => setF({ ...f, pagamento: p })}>{p}</button>
+            ))}
+          </div>
+        </fieldset>
+        {modo === 'delivery' && f.pagamento === 'Dinheiro' && (
+          <label>Troco para quanto?<input inputMode="decimal" value={f.troco} onChange={mudar('troco')} placeholder="Ex.: 50" maxLength={10} /></label>
         )}
         <label>Observação do pedido<textarea rows="2" maxLength={300} value={f.observacoes} onChange={mudar('observacoes')} /></label>
 
         {modo === 'delivery' && taxa > 0 && <p className="dica">Inclui {brl(taxa)} de entrega.</p>}
-        {modo !== 'delivery' && <p className="dica">Pague no caixa mostrando a senha, ou por Pix na próxima tela. Depois é só retirar no balcão.</p>}
-        {modo === 'delivery' && f.pagamento === 'Pix' && <p className="dica">A chave Pix e o QR aparecem na próxima tela, depois de enviar o pedido.</p>}
+        {f.pagamento === 'Pix' && <p className="dica">A chave Pix e o QR aparecem na próxima tela, depois de enviar o pedido.</p>}
+        {modo !== 'delivery' && f.pagamento !== 'Pix' && <p className="dica">Pague no caixa mostrando a senha. Depois é só retirar no balcão.</p>}
         {erro && <p className="erro-campo" role="alert">{erro}</p>}
         {semConexao && (
           <button type="button" className="botao botao-secundario" onClick={mandarPeloWhatsApp}>Mandar pelo WhatsApp da loja</button>

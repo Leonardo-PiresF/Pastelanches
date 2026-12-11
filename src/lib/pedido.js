@@ -1,4 +1,5 @@
 import { diaDe, diaDaSemana } from './tempo.js'
+import { categoriaDe, categoriasDe } from './config.js'
 
 // Mesmas regras do criar_pedido no banco. A vitrine usa para mostrar o total;
 // o modo demonstração usa para gravar. Com Supabase, o banco recalcula tudo.
@@ -75,11 +76,13 @@ export function somar(itens, taxa = 0) {
   return { subtotal, taxa, total: subtotal + taxa }
 }
 
-export function recalcularItens(entrada, tipo, { produtos, promocoes }, agora) {
+export function recalcularItens(entrada, tipo, { produtos, promocoes, loja }, agora) {
   const promosHoje = promocoesDeHoje(promocoes, agora)
   return entrada.map((item) => {
     const qtd = Math.max(1, Math.min(99, Number(item.qtd) || 1))
     let preco
+    let categoria = null
+    let preparo = null
     if (item.promocao_id) {
       const promo = promocoes.find((p) => p.id === item.promocao_id)
       if (!promo || promo.tipo !== 'combo' || !valeHoje(promo, agora)) throw new Error('essa promoção não vale hoje')
@@ -91,10 +94,14 @@ export function recalcularItens(entrada, tipo, { produtos, promocoes }, agora) {
       preco = precoDe(produto, item.tamanho)
       if (preco === null) throw new Error('tamanho inválido')
       preco = comDesconto(produto, preco, promosHoje)
+      categoria = produto.categoria
+      preparo = categoriaDe(categoriasDe(loja), produto)?.preparo ?? null
     }
     return {
       produto_id: item.produto_id ?? null,
       promocao_id: item.promocao_id ?? null,
+      categoria,
+      preparo,
       nome: String(item.nome).slice(0, 80),
       detalhe: item.detalhe ? String(item.detalhe).slice(0, 120) : null,
       obs: item.obs ? String(item.obs).slice(0, 200) : null,

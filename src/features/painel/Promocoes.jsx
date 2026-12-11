@@ -4,7 +4,7 @@ import CampoFoto from './CampoFoto.jsx'
 import Folha from '../../components/Folha.jsx'
 import Foto from '../../components/Foto.jsx'
 import { Vazio } from '../../components/Estado.jsx'
-import { CATEGORIAS } from '../../lib/config.js'
+import { categoriasDe } from '../../lib/config.js'
 import { brl } from '../../lib/formato.js'
 import { removerPromocao, salvarPromocao } from '../../lib/db.js'
 import { afeta, seloRegra, valeHoje } from '../../lib/pedido.js'
@@ -16,10 +16,10 @@ const MODOS = [
   ['valor', 'R$ de desconto', 'Tira o mesmo valor de cada item.']
 ]
 
-const TODAS_CATEGORIAS = [
-  ...CATEGORIAS.cardapio,
-  ...CATEGORIAS.festa.map((c) => ({ ...c, nome: `${c.nome} (encomenda)` }))
-]
+const todasCategorias = (loja) => {
+  const c = categoriasDe(loja)
+  return [...c.cardapio, ...c.festa.map((x) => ({ ...x, nome: `${x.nome} (encomenda)` }))]
+}
 
 const VAZIA = {
   tipo: 'preco', titulo: '', texto: '', foto: null, preco: '', rotulo: 'Sabor', opcoes: '', max: 1,
@@ -60,7 +60,7 @@ function resumo(p, produtos) {
 const alternar = (lista, valor) => (lista.includes(valor) ? lista.filter((x) => x !== valor) : [...lista, valor])
 
 // Itens que a promoção de preço muda: categoria inteira e/ou itens soltos.
-function Alvo({ f, setF, produtos }) {
+function Alvo({ f, setF, produtos, loja }) {
   const [busca, setBusca] = useState('')
   const termo = busca.trim().toLowerCase()
   const soltos = produtos.filter((p) => !f.categorias.includes(p.categoria))
@@ -70,7 +70,7 @@ function Alvo({ f, setF, produtos }) {
     <fieldset>
       <legend>Em quais itens</legend>
       <div className="dias-semana" role="group" aria-label="Categorias inteiras">
-        {TODAS_CATEGORIAS.map((c) => (
+        {todasCategorias(loja).map((c) => (
           <button key={c.id} type="button" aria-pressed={f.categorias.includes(c.id)} onClick={() => setF({ ...f, categorias: alternar(f.categorias, c.id) })}>
             {c.nome}
           </button>
@@ -93,7 +93,7 @@ function Alvo({ f, setF, produtos }) {
   )
 }
 
-function Formulario({ inicial, produtos, aoFechar }) {
+function Formulario({ inicial, produtos, loja, aoFechar }) {
   const [f, setF] = useState(inicial)
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -176,7 +176,7 @@ function Formulario({ inicial, produtos, aoFechar }) {
         </>
       ) : (
         <>
-          <Alvo f={f} setF={setF} produtos={produtos} />
+          <Alvo f={f} setF={setF} produtos={produtos} loja={loja} />
           <fieldset>
             <legend>Como fica o preço</legend>
             <div className="opcoes" role="group" aria-label="Regra">
@@ -249,7 +249,7 @@ export default function Promocoes({ promocoes, produtos, loja }) {
       </ul>
 
       <Folha aberta={Boolean(editando)} aoFechar={() => setEditando(null)} titulo={editando?.id ? 'Editar promoção' : 'Nova promoção'}>
-        {editando && <Formulario inicial={editando} produtos={produtos} aoFechar={() => setEditando(null)} />}
+        {editando && <Formulario inicial={editando} produtos={produtos} loja={loja} aoFechar={() => setEditando(null)} />}
       </Folha>
 
       <BannerLoja loja={loja} />
