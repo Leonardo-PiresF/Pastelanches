@@ -28,8 +28,8 @@ export const TIPO = { mesa: 'Mesa', delivery: 'Delivery', retirada: 'Retirada', 
 
 export const tituloPedido = (p) => TIPO[p.tipo]
 
-// Senha sempre com 3 dígitos: 5 vira 005.
-export const senhaDe = (p) => String(p.senha).padStart(3, '0')
+// Senha sempre com 3 dígitos: 5 vira 005. Pedido ainda sem senha ("-", no plano B do WhatsApp) fica como está.
+export const senhaDe = (p) => (/^\d+$/.test(String(p.senha)) ? String(p.senha).padStart(3, '0') : String(p.senha))
 
 export const nomeItem = (it) => (it.detalhe ? `${it.nome} (${it.detalhe})` : it.nome)
 
