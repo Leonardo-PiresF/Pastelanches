@@ -70,7 +70,7 @@ const INGREDIENTES = [
   'Banana', 'Goiabada', 'Doce de leite', 'Leite condensado', 'Creme de leite', 'Chocolate', 'Canela e açúcar'
 ]
 
-const SUCOS = ['Abacaxi', 'Acerola', 'Cacau', 'Caju', 'Cajá', 'Graviola', 'Goiaba', 'Morango', 'Maracujá', 'Manga', 'Umbu']
+const SUCOS = ['Abacaxi', 'Acerola', 'Cacau', 'Caju', 'Cajá', 'Graviola', 'Goiaba', 'Laranja', 'Morango', 'Maracujá', 'Manga', 'Umbu']
 const SABORES_TRADICIONAL = ['Carne', 'Queijo', 'Frango', 'Presunto com queijo']
 
 const tamanhos = (lista) => lista.map(([nome, preco]) => ({ nome, preco }))
@@ -128,7 +128,7 @@ incluir('sanduiches', [
   ['x-tudo', 'X-tudo', 35, 'Carne, frango, queijo, presunto, ovo, salsicha, calabresa, bacon, milho, ervilha e salada']
 ].map(([id, nome, preco, descricao]) => ({ id: `lanche-${id}`, nome, preco, descricao })))
 
-incluir('sanduiches', [
+incluir('panquecas', [
   { id: 'panqueca', nome: 'Panqueca', descricao: 'Com molho especial. Escolha até 2 recheios.', preco: 30, sabores: sabores('Recheio', ['Carne', 'Frango'], ATE_DOIS) }
 ])
 
@@ -154,7 +154,6 @@ incluir('lasanhas', [
 
 incluir('bebidas', [
   { id: 'suco', nome: 'Suco', tamanhos: tamanhos([['Sem leite', 10], ['Com leite', 12]]), sabores: sabores('Fruta', SUCOS) },
-  { id: 'suco-laranja', nome: 'Suco de laranja', preco: 10 },
   { id: 'caldo-de-cana', nome: 'Caldo de cana', preco: 10 },
   // Um item por tamanho: as marcas mudam conforme a embalagem.
   ...[
@@ -330,7 +329,7 @@ export const AGENDA_PADRAO = {
 export const BANNER_PADRAO = {
   ativo: true,
   titulo: 'Mini salgados',
-  texto: 'Cada sabor sai com 25 unidades. Retire no dia e horário que escolher.',
+  texto: 'Cada sabor sai com 25 unidades. Retire na loja ou receba em casa no dia e horário que escolher.',
   preco: 27.5,
   foto: '/fotos/banner-salgados.webp'
 }

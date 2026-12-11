@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ETAPAS, LOJA, MOTIVOS_RECUSA } from '../../lib/config.js'
+import { LOJA, MOTIVOS_RECUSA, etapasDe, temEntrega } from '../../lib/config.js'
 import { brl, senhaDe, mensagemCliente, mensagemMotoboy, nomeItem, notaPedido, quando, tituloPedido } from '../../lib/formato.js'
 import { horaDe } from '../../lib/tempo.js'
 import { abrirWhatsApp, compartilharWhatsApp } from '../../lib/whatsapp.js'
@@ -22,7 +22,7 @@ const PROXIMO_COZINHA = {
 }
 
 const rotuloStatus = (p) =>
-  p.status === 'recusado' ? 'Recusado' : ETAPAS[p.tipo].find(([s]) => s === p.status)?.[1] ?? p.status
+  p.status === 'recusado' ? 'Recusado' : etapasDe(p).find(([s]) => s === p.status)?.[1] ?? p.status
 
 // Motoboy: com a lista cadastrada no painel, escolhe quem leva; sem lista, o WhatsApp pergunta.
 function Motoboy({ pedido, motoboys }) {
@@ -51,7 +51,10 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
   const [motivo, setMotivo] = useState(MOTIVOS_RECUSA[0])
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
-  const proximo = (cozinha ? PROXIMO_COZINHA : PROXIMO)[p.tipo][p.status]
+  let proximo = (cozinha ? PROXIMO_COZINHA : PROXIMO)[p.tipo][p.status]
+  if (!cozinha && p.tipo === 'encomenda' && temEntrega(p)) {
+    proximo = { preparo: ['pronto', 'Saiu para entrega'], pronto: ['finalizado', 'Entregue'] }[p.status] ?? proximo
+  }
   const encerrado = p.status === 'finalizado' || p.status === 'recusado'
 
   async function mudar(campos) {
@@ -74,7 +77,7 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
         <div className="cartao-pedido-titulo">
           <b>{tituloPedido(p)} · {p.cliente.nome}</b>
           <small>
-            {p.retirada_em ? `Retirada ${quando(p.retirada_em)}` : `Pedido às ${horaDe(p.criado_em)}`} · {p.codigo}
+            {p.retirada_em ? `${p.entrega ? 'Entrega' : 'Retirada'} ${quando(p.retirada_em)}` : `Pedido às ${horaDe(p.criado_em)}`} · {p.codigo}
           </small>
         </div>
         <span className="etiqueta-status">{rotuloStatus(p)}</span>
@@ -132,7 +135,7 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
           <button type="button" className="botao botao-secundario" onClick={() => abrirWhatsApp(LOJA.whatsapp, notaPedido(p))}>
             WhatsApp da loja
           </button>
-          {p.tipo === 'delivery' && !encerrado && (
+          {p.entrega && !encerrado && (
             <Motoboy pedido={p} motoboys={motoboys} />
           )}
           {p.cliente.telefone && p.status !== 'finalizado' && (

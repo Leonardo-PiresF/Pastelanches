@@ -1,4 +1,4 @@
-import { LOJA } from './config.js'
+import { LOJA, temEntrega } from './config.js'
 import { diaDe, horaDe, rotuloDia } from './tempo.js'
 
 export const brl = (v) =>
@@ -28,8 +28,8 @@ export const TIPO = { mesa: 'Mesa', delivery: 'Delivery', retirada: 'Retirada', 
 
 export const tituloPedido = (p) => TIPO[p.tipo]
 
-// Senha sempre com 3 dígitos: 5 vira 005. Pedido ainda sem senha ("-", no plano B do WhatsApp) fica como está.
-export const senhaDe = (p) => (/^\d+$/.test(String(p.senha)) ? String(p.senha).padStart(3, '0') : String(p.senha))
+// Senha sempre com 3 dígitos: 5 vira 005.
+export const senhaDe = (p) => String(p.senha).padStart(3, '0')
 
 export const nomeItem = (it) => (it.detalhe ? `${it.nome} (${it.detalhe})` : it.nome)
 
@@ -51,7 +51,7 @@ export function notaPedido(p) {
     L.push(`${p.entrega.endereco}, ${p.entrega.bairro}`)
     L.push(`Pagamento: ${p.entrega.pagamento}${p.entrega.troco ? `, troco para ${p.entrega.troco}` : ''}`)
   }
-  if (p.retirada_em) L.push(`Retirada: ${quando(p.retirada_em)}`)
+  if (p.retirada_em) L.push(`${p.entrega ? 'Entrega' : 'Retirada'}: ${quando(p.retirada_em)}`)
   L.push('', '```')
   p.itens.forEach((it) => {
     L.push(`${it.qtd}x ${nomeItem(it)}`)
@@ -83,9 +83,11 @@ export function mensagemCliente(p) {
   const oi = `Olá, ${p.cliente.nome.split(' ')[0]}. Aqui é da ${LOJA.nome}.`
   if (p.status === 'recusado') return `${oi} Não conseguimos atender o pedido ${p.codigo}: ${p.motivo_recusa}. Nada foi cobrado.`
   if (p.tipo === 'encomenda') {
-    if (p.status === 'pronto') return `${oi} Sua encomenda ${p.codigo} está pronta para retirar. Total ${brl(p.totais.total)}.`
+    if (p.status === 'pronto') return temEntrega(p)
+      ? `${oi} Sua encomenda ${p.codigo} saiu para entrega. Total ${brl(p.totais.total)}.`
+      : `${oi} Sua encomenda ${p.codigo} está pronta para retirar. Total ${brl(p.totais.total)}.`
     if (p.status === 'novo') return `${oi} Recebemos sua encomenda ${p.codigo} para ${quando(p.retirada_em)}. Já já confirmamos.`
-    return `${oi} Sua encomenda ${p.codigo} está confirmada para ${quando(p.retirada_em)}. Total ${brl(p.totais.total)}, pago na retirada ou por Pix.`
+    return `${oi} Sua encomenda ${p.codigo} está confirmada para ${quando(p.retirada_em)}. Total ${brl(p.totais.total)}, pago na ${temEntrega(p) ? 'entrega' : 'retirada'} ou por Pix.`
   }
   if (p.status === 'pronto') {
     return p.tipo === 'delivery'

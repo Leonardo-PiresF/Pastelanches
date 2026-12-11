@@ -6,7 +6,7 @@ import { useCatalogo } from '../../hooks/useCatalogo.js'
 import { useCarrinho } from '../../hooks/useCarrinho.js'
 import { useFeriados } from '../../hooks/useFeriados.js'
 import { irPara } from '../../hooks/useRota.js'
-import { CATEGORIAS, arquivo } from '../../lib/config.js'
+import { CATEGORIAS, PAGAMENTOS, arquivo } from '../../lib/config.js'
 import { brl, mascaraTelefone, somenteDigitos } from '../../lib/formato.js'
 import { montarDias } from '../../lib/agenda.js'
 import { criarPedido, horariosOcupados } from '../../lib/db.js'
@@ -35,7 +35,7 @@ export default function Encomenda({ categoria }) {
   const ocupados = useOcupados()
   const [dia, setDia] = useState(null)
   const [horario, setHorario] = useState(null)
-  const [f, setF] = useState({ nome: '', telefone: '', observacoes: '' })
+  const [f, setF] = useState({ nome: '', telefone: '', observacoes: '', entrega: false, bairro: '', endereco: '', pagamento: 'Pix', troco: '' })
   const [problema, setProblema] = useState('')
   const [enviando, setEnviando] = useState(false)
 
@@ -77,10 +77,16 @@ export default function Encomenda({ categoria }) {
   }
   const diaEscolhido = dias.find((d) => d.dia === dia)
   const unidades = carrinho.quantidade * 25
+  const bairros = dados.bairros.filter((b) => b.ativo !== false)
+  const taxa = f.entrega ? bairros.find((b) => b.nome === f.bairro)?.taxa ?? 0 : 0
+  const total = carrinho.total + taxa
+  const mudarCampo = (campo) => (e) => setF({ ...f, [campo]: e.target.value })
 
   async function enviar() {
     if (!carrinho.quantidade) return setProblema('Escolha pelo menos um salgado.')
-    if (!horario) return setProblema('Escolha o dia e o horário da retirada.')
+    if (!horario) return setProblema(`Escolha o dia e o horário da ${f.entrega ? 'entrega' : 'retirada'}.`)
+    if (f.entrega && !f.bairro) return setProblema('Escolha o bairro da entrega.')
+    if (f.entrega && f.endereco.trim().length < 6) return setProblema('Informe rua, número e um ponto de referência.')
     if (!f.nome.trim()) return setProblema('Diga seu nome.')
     if (somenteDigitos(f.telefone).length < 10) return setProblema('Informe seu WhatsApp com DDD para a loja confirmar.')
     setProblema('')
@@ -91,9 +97,12 @@ export default function Encomenda({ categoria }) {
         cliente: { nome: f.nome.trim(), telefone: f.telefone },
         itens: carrinho.itens.map(paraEnvio),
         retirada_em: horario.iso,
+        entrega: f.entrega
+          ? { bairro: f.bairro, endereco: f.endereco.trim(), pagamento: f.pagamento, troco: f.pagamento === 'Dinheiro' ? f.troco.trim() : null }
+          : null,
         observacoes: f.observacoes.trim() || null
       })
-      guardarPedido({ codigo, tipo: 'encomenda', total: carrinho.total })
+      guardarPedido({ codigo, tipo: 'encomenda', total })
       carrinho.esvaziar()
       irPara(`/pedido/${codigo}`)
     } catch (e) {
@@ -108,7 +117,7 @@ export default function Encomenda({ categoria }) {
       <header className="encomenda-heroi">
         <img src={arquivo('/fotos/banner-salgados.webp')} alt="" fetchPriority="high" />
         <div>
-          <span className="rotulo">Encomenda · retirada na loja</span>
+          <span className="rotulo">Encomenda · retirada ou entrega</span>
           <h1>Salgados para festa</h1>
           <p>Cada sabor sai com 25 unidades. Um cento são 4 sabores, ou 4 vezes o mesmo.</p>
         </div>
@@ -155,10 +164,39 @@ export default function Encomenda({ categoria }) {
             ) : <p className="dica">Toque no + dos salgados. Cada toque são 25 unidades do sabor.</p>}
           </section>
 
+          <section className="painel-secao" aria-labelledby="titulo-como">
+            <h2 id="titulo-como">Como você recebe?</h2>
+            <div className="seletor seletor-largo" role="group" aria-label="Retirada ou entrega">
+              <button type="button" aria-pressed={!f.entrega} onClick={() => setF({ ...f, entrega: false })}>Retirar na loja</button>
+              <button type="button" aria-pressed={f.entrega} onClick={() => setF({ ...f, entrega: true })}>Entrega</button>
+            </div>
+            {f.entrega && (
+              <div className="formulario">
+                <label>
+                  Bairro
+                  <select value={f.bairro} onChange={mudarCampo('bairro')}>
+                    <option value="">Escolha</option>
+                    {bairros.map((b) => <option key={b.nome} value={b.nome}>{b.nome} · entrega {brl(b.taxa)}</option>)}
+                  </select>
+                </label>
+                <label>Endereço<input value={f.endereco} onChange={mudarCampo('endereco')} autoComplete="street-address" placeholder="Rua, número e referência" maxLength={160} /></label>
+                <fieldset>
+                  <legend>Pagamento</legend>
+                  <div className="opcoes">
+                    {PAGAMENTOS.map((p) => <button key={p} type="button" aria-pressed={f.pagamento === p} onClick={() => setF({ ...f, pagamento: p })}>{p}</button>)}
+                  </div>
+                </fieldset>
+                {f.pagamento === 'Dinheiro' && (
+                  <label>Troco para quanto?<input inputMode="decimal" value={f.troco} onChange={mudarCampo('troco')} placeholder="Ex.: 100" maxLength={10} /></label>
+                )}
+              </div>
+            )}
+          </section>
+
           <section className="painel-secao" aria-labelledby="titulo-quando">
-            <h2 id="titulo-quando">Quando você busca?</h2>
+            <h2 id="titulo-quando">{f.entrega ? 'Quando você quer receber?' : 'Quando você busca?'}</h2>
             {dias.length ? (
-              <div className="dias" role="group" aria-label="Dia da retirada">
+              <div className="dias" role="group" aria-label="Dia">
                 {dias.map((d) => {
                   const { semana, data } = rotuloDia(d.dia)
                   return (
@@ -172,7 +210,7 @@ export default function Encomenda({ categoria }) {
             ) : <p className="dica">Nenhum horário liberado nas próximas semanas. Fale com a loja pelo WhatsApp.</p>}
 
             {diaEscolhido && (
-              <div className="horarios" role="group" aria-label="Horário da retirada">
+              <div className="horarios" role="group" aria-label="Horário">
                 {diaEscolhido.horarios.map((h) => (
                   <button key={h.iso} type="button" disabled={h.lotado} aria-pressed={horario?.iso === h.iso} onClick={() => setHorario(h)}>
                     {h.hora}{h.lotado && ' lotado'}
@@ -180,7 +218,7 @@ export default function Encomenda({ categoria }) {
                 ))}
               </div>
             )}
-            <p className="dica">Fritos, canudos e pastéis podem ser para hoje. {deForno ? 'Como sua encomenda tem salgados de forno, a retirada é a partir de amanhã.' : 'Salgados de forno pedem pelo menos 1 dia de antecedência.'}</p>
+            <p className="dica">Fritos, canudos e pastéis podem ser para hoje. {deForno ? 'Como sua encomenda tem salgados de forno, só a partir de amanhã.' : 'Salgados de forno pedem pelo menos 1 dia de antecedência.'}</p>
           </section>
 
           <section className="painel-secao formulario" aria-labelledby="titulo-dados">
@@ -188,14 +226,15 @@ export default function Encomenda({ categoria }) {
             <label>Nome<input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} autoComplete="name" maxLength={60} /></label>
             <label>WhatsApp<input type="tel" value={f.telefone} onChange={(e) => setF({ ...f, telefone: mascaraTelefone(e.target.value) })} autoComplete="tel-national" placeholder="(75) 9 0000-0000" /></label>
             <label>Observação<textarea rows="2" maxLength={300} value={f.observacoes} onChange={(e) => setF({ ...f, observacoes: e.target.value })} placeholder="Ex.: separar em bandejas" /></label>
-            <p className="dica">A loja confirma pelo WhatsApp. O pagamento é na retirada.</p>
+            <p className="dica">A loja confirma pelo WhatsApp. {f.entrega ? 'O pagamento é na entrega, ou por Pix na próxima tela.' : 'O pagamento é na retirada, ou por Pix na próxima tela.'}</p>
             {problema && <p className="erro-campo" role="alert">{problema}</p>}
           </section>
 
           <footer className="encomenda-envio">
+            {taxa > 0 && <p className="dica">Inclui {brl(taxa)} de entrega.</p>}
             <p className="checkout-total">
               <span>{unidades ? `${unidades} salgados` : 'Total'}</span>
-              <b>{brl(carrinho.total)}</b>
+              <b>{brl(total)}</b>
             </p>
             <button type="button" className="botao botao-largo" disabled={enviando} onClick={enviar}>
               {enviando ? 'Enviando…' : 'Enviar encomenda'}
@@ -208,7 +247,7 @@ export default function Encomenda({ categoria }) {
         <span className="barra-carrinho-texto">
           <span>
             <small>{unidades ? `${unidades} salgados` : 'Nenhum salgado'}{horario && ` · ${rotuloDia(dia).semana} ${horario.hora}`}</small>
-            <b>{brl(carrinho.total)}</b>
+            <b>{brl(total)}</b>
           </span>
         </span>
         <button type="button" className="botao-gema" disabled={enviando} onClick={enviar}>

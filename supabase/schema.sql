@@ -140,6 +140,7 @@ declare
   v_senha int;
   v_retirada timestamptz;
   v_forno boolean := false;
+  v_com_entrega boolean := v_tipo = 'delivery' or (v_tipo = 'encomenda' and jsonb_typeof(p->'entrega') = 'object');
 begin
   -- Privacidade: pedidos com mais de 6 meses perdem nome, WhatsApp, endereço e observação.
   -- Ficam itens, valores, tipo e bairro, que é o que o painel de vendas usa.
@@ -207,7 +208,8 @@ begin
     );
   end loop;
 
-  if v_tipo = 'delivery' then
+  -- Delivery e encomenda com entrega pagam a taxa do bairro.
+  if v_com_entrega then
     select taxa into v_taxa from bairros where nome = p->'entrega'->>'bairro' and ativo;
     if v_taxa is null then raise exception 'bairro fora da área de entrega'; end if;
   end if;
@@ -238,7 +240,7 @@ begin
     v_codigo, v_senha, v_tipo,
     null,  -- mesas sem numeração: o cliente retira no balcão pela senha
     jsonb_build_object('nome', left(p->'cliente'->>'nome', 60), 'telefone', left(p->'cliente'->>'telefone', 20)),
-    case when v_tipo = 'delivery' then jsonb_build_object(
+    case when v_com_entrega then jsonb_build_object(
       'bairro', p->'entrega'->>'bairro',
       'endereco', left(p->'entrega'->>'endereco', 160),
       'pagamento', p->'entrega'->>'pagamento',
@@ -252,14 +254,16 @@ begin
   return query select v_codigo, v_senha;
 end $$;
 
--- Acompanhamento pelo cliente: só quem tem o código vê o próprio pedido
-create or replace function status_pedido(p_codigo text)
-returns table (status text, senha int, tipo text, mesa int, itens jsonb, totais jsonb, retirada_em timestamptz, motivo_recusa text)
+-- Acompanhamento pelo cliente: só quem tem o código vê o próprio pedido.
+-- com_entrega diz se a encomenda é entregue (sem expor o endereço).
+drop function if exists status_pedido(text);
+create function status_pedido(p_codigo text)
+returns table (status text, senha int, tipo text, mesa int, itens jsonb, totais jsonb, retirada_em timestamptz, motivo_recusa text, com_entrega boolean)
 language sql
 security definer
 set search_path = public
 as $$
-  select status, senha, tipo, mesa, itens, totais, retirada_em, motivo_recusa
+  select status, senha, tipo, mesa, itens, totais, retirada_em, motivo_recusa, entrega is not null
   from pedidos where codigo = upper(p_codigo)
 $$;
 

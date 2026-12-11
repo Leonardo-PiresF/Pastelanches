@@ -53,7 +53,7 @@ export default function Cupom({ codigo, cozinha = false }) {
             <b>{p.entrega.pagamento}{p.entrega.troco && ` · troco p/ ${p.entrega.troco}`}</b>
           </p>
         )}
-        {p.retirada_em && <p><b>RETIRADA {quando(p.retirada_em).toUpperCase()}</b></p>}
+        {p.retirada_em && <p><b>{p.entrega ? 'ENTREGA' : 'RETIRADA'} {quando(p.retirada_em).toUpperCase()}</b></p>}
         <hr />
         <ul>
           {p.itens.map((it, i) => (

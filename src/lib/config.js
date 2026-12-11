@@ -52,6 +52,7 @@ export const CATEGORIAS = {
     { id: 'especiais', nome: 'Pastéis especiais', dica: 'Peça pelo número. Do 01 ao 37 por R$ 28, do 38 ao 56 por R$ 32.' },
     { id: 'salgados', nome: 'Salgados' },
     { id: 'sanduiches', nome: 'Sanduíches' },
+    { id: 'panquecas', nome: 'Panquecas' },
     { id: 'pizzas', nome: 'Pizzas' },
     { id: 'lasanhas', nome: 'Lasanhas' },
     { id: 'bebidas', nome: 'Bebidas' },
@@ -69,7 +70,8 @@ export const ETAPAS = {
   mesa: [['novo', 'Recebido'], ['preparo', 'Em produção'], ['pronto', 'Retire no balcão'], ['finalizado', 'Retirado']],
   retirada: [['novo', 'Recebido'], ['preparo', 'Em produção'], ['pronto', 'Retire no balcão'], ['finalizado', 'Retirado']],
   delivery: [['novo', 'Recebido'], ['preparo', 'Em produção'], ['pronto', 'Saiu para entrega'], ['finalizado', 'Entregue']],
-  encomenda: [['novo', 'Recebida'], ['aceito', 'Confirmada'], ['preparo', 'Em produção'], ['pronto', 'Pronta para retirar'], ['finalizado', 'Retirada']]
+  encomenda: [['novo', 'Recebida'], ['aceito', 'Confirmada'], ['preparo', 'Em produção'], ['pronto', 'Pronta para retirar'], ['finalizado', 'Retirada']],
+  encomendaEntrega: [['novo', 'Recebida'], ['aceito', 'Confirmada'], ['preparo', 'Em produção'], ['pronto', 'Saiu para entrega'], ['finalizado', 'Entregue']]
 }
 
 export const MOTIVOS_RECUSA = [
@@ -79,3 +81,8 @@ export const MOTIVOS_RECUSA = [
   'Loja fechando',
   'Outro motivo'
 ]
+
+// Encomenda pode ser retirada ou entregue. No painel o pedido traz "entrega";
+// na página do cliente, o banco devolve só "com_entrega".
+export const temEntrega = (p) => Boolean(p.entrega || p.com_entrega)
+export const etapasDe = (p) => (p.tipo === 'encomenda' && temEntrega(p) ? ETAPAS.encomendaEntrega : ETAPAS[p.tipo])

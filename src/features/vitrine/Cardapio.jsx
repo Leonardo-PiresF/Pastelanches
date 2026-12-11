@@ -152,7 +152,7 @@ export function AtalhosFesta({ categorias }) {
     <section className="categoria atalhos-festa" aria-labelledby="titulo-festa">
       <header className="categoria-topo">
         <h2 id="titulo-festa" className="titulo-secao">Para festa</h2>
-        <p className="dica">Salgados de festa por encomenda: cada sabor sai com 25 unidades, e você escolhe o dia e o horário da retirada.</p>
+        <p className="dica">Salgados de festa por encomenda: cada sabor sai com 25 unidades, e você escolhe o dia e o horário para retirar ou receber em casa.</p>
       </header>
       <nav aria-label="Categorias de encomenda">
         {categorias.map((c) => <a key={c.id} href={`#/encomenda/${c.id}`}>{c.nome}<Icone nome="seta" tamanho={16} /></a>)}

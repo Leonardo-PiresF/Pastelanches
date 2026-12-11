@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Pix from './Pix.jsx'
 import { Carregando, Erro } from '../../components/Estado.jsx'
-import { ETAPAS, LOJA } from '../../lib/config.js'
+import { LOJA, etapasDe, temEntrega } from '../../lib/config.js'
 import { brl, nomeItem, quando, senhaDe, tituloPedido } from '../../lib/formato.js'
 import { statusPedido } from '../../lib/db.js'
 import '../../styles/vitrine.css'
@@ -31,9 +31,12 @@ function avisar() {
 
 function instrucao(p) {
   if (p.status === 'recusado') return `A loja não conseguiu atender: ${p.motivo_recusa}. Nada foi cobrado.`
-  if (p.tipo === 'encomenda') return p.status === 'novo'
-    ? 'A loja vai confirmar sua encomenda pelo WhatsApp. O pagamento é na retirada.'
-    : `Retirada ${quando(p.retirada_em)}, em ${LOJA.endereco}. Pague na retirada.`
+  if (p.tipo === 'encomenda') {
+    const entrega = temEntrega(p)
+    if (p.status === 'novo') return `A loja vai confirmar sua encomenda pelo WhatsApp. O pagamento é na ${entrega ? 'entrega' : 'retirada'}, ou por Pix aqui embaixo.`
+    if (entrega) return p.status === 'pronto' ? 'Sua encomenda saiu para entrega.' : `Entrega ${quando(p.retirada_em)}. Pague na entrega ou por Pix.`
+    return `Retirada ${quando(p.retirada_em)}, em ${LOJA.endereco}. Pague na retirada ou por Pix.`
+  }
   if (p.tipo === 'delivery') return p.status === 'pronto'
     ? 'O motoboy está a caminho. Pague na entrega.'
     : 'Avisamos aqui quando sair para entrega. Pague na entrega.'
@@ -81,7 +84,7 @@ export default function Senha({ codigo }) {
   if (!pedido) return <Erro texto={`Não encontramos o pedido ${codigo}.`} />
 
   const p = pedido
-  const etapas = ETAPAS[p.tipo]
+  const etapas = etapasDe(p)
   const posicao = etapas.findIndex(([s]) => s === p.status)
   const avaliar = LOJA.linkAvaliacao && (p.status === 'pronto' || p.status === 'finalizado')
 

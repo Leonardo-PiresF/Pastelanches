@@ -152,7 +152,8 @@ function criarPedidoDemo(p) {
 
   const itens = recalcularItens(p.itens, p.tipo, dados)
   let taxa = 0
-  if (p.tipo === 'delivery') {
+  const comEntrega = p.tipo === 'delivery' || (p.tipo === 'encomenda' && Boolean(p.entrega))
+  if (comEntrega) {
     const bairro = dados.bairros.find((b) => b.nome === p.entrega?.bairro && b.ativo !== false)
     if (!bairro) throw new Error('bairro fora da área de entrega')
     taxa = bairro.taxa
@@ -175,7 +176,7 @@ function criarPedidoDemo(p) {
     status: 'novo',
     mesa: null,
     cliente: p.cliente,
-    entrega: p.tipo === 'delivery' ? p.entrega : null,
+    entrega: comEntrega ? p.entrega : null,
     itens,
     totais: somar(itens, taxa),
     retirada_em: p.tipo === 'encomenda' ? p.retirada_em : null,
