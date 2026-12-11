@@ -96,7 +96,11 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 .cartao-pedido-total { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--filete); }
 .cartao-pedido-pagamento { font-size: 14px; }
 .cartao-pedido-pagamento b { font-weight: 800; }
-.cartao-pedido-itens .selo-preparo { margin-left: 6px; vertical-align: 1px; }
+.tipo-preparo { font-weight: 800; text-transform: uppercase; font-size: 14px; letter-spacing: .02em; }
+.tipo-preparo.congelado { color: #12457A; }
+.tipo-preparo.assado { color: #9A4F00; }
+.tipo-preparo.frito { color: #B5121F; }
+.tipo-preparo.individual { color: var(--fritura); }
 
 /* Jeito de fazer cada item: cor fixa por tipo para a equipe reconhecer de longe */
 .resumo-preparo { display: flex; flex-wrap: wrap; gap: 6px; }

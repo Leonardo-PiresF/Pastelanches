@@ -52,7 +52,7 @@ export function notaPedido(p) {
   if (p.retirada_em) L.push(`${p.entrega ? 'Entrega' : 'Retirada'}: ${quando(p.retirada_em)}`)
   L.push('', '```')
   p.itens.forEach((it) => {
-    L.push(`${it.qtd}x ${nomeItem(it)}${preparoDe(it) ? ` [${preparoDe(it).nome.toUpperCase()}]` : ''}`)
+    L.push(`${it.qtd}x ${nomeItem(it)}${preparoDe(it) ? ` (${preparoDe(it).nome.toUpperCase()})` : ''}`)
     if (it.obs) L.push(`   obs: ${it.obs}`)
     L.push(linhaValor('', brl(it.preco * it.qtd)))
   })

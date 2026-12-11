@@ -123,7 +123,7 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
         {itens.map((it, i) => (
           <li key={i}>
             <b>{it.qtd}x</b> {nomeItem(it)}
-            {preparoDe(it) && <span className={`selo-preparo ${preparoDe(it).classe}`}>{preparoDe(it).nome}</span>}
+            {preparoDe(it) && <span className={`tipo-preparo ${preparoDe(it).classe}`}> ({preparoDe(it).nome})</span>}
             {it.obs && <em>obs: {it.obs}</em>}
           </li>
         ))}

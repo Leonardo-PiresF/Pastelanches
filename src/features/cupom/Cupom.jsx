@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { LOJA, pagamentoDe, preparoDe } from '../../lib/config.js'
-import { buscarPedido } from '../../lib/db.js'
+import { LOJA, completarPreparo, pagamentoDe, preparoDe } from '../../lib/config.js'
+import { buscarPedido, carregarCatalogo } from '../../lib/db.js'
 import { brl, nomeItem, quando, senhaDe, tituloPedido } from '../../lib/formato.js'
 import '../../styles/cupom.css'
 
@@ -27,7 +27,10 @@ export default function Cupom({ codigo, cozinha = false }) {
   const [erro, setErro] = useState('')
 
   useEffect(() => {
-    buscarPedido(codigo).then(setPedido).catch((e) => setErro(e.message))
+    // O catálogo só completa o preparo de pedido antigo; se falhar, imprime assim mesmo.
+    Promise.all([buscarPedido(codigo), carregarCatalogo().catch(() => null)])
+      .then(([p, catalogo]) => setPedido(p && completarPreparo(p, catalogo)))
+      .catch((e) => setErro(e.message))
   }, [codigo])
 
   useEffect(() => {
@@ -77,7 +80,7 @@ export default function Cupom({ codigo, cozinha = false }) {
             <ul>
               {itens.map((it, i) => (
                 <li key={i}>
-                  <span><b>{it.qtd}x</b> {nomeItem(it)}</span>
+                  <span><b>{it.qtd}x</b> {nomeItem(it)}{preparoDe(it) && <b> ({preparoDe(it).nome.toUpperCase()})</b>}</span>
                   {!cozinha && <span>{brl(it.preco * it.qtd)}</span>}
                   {it.obs && <em>» {it.obs}</em>}
                 </li>

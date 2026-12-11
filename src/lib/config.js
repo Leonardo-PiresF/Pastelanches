@@ -111,7 +111,22 @@ export const categoriaDe = (categorias, produto) => categorias[produto.catalogo]
 
 // O pedido guarda o preparo de cada item. Pedidos feitos antes disso só têm a categoria.
 const PREPARO_ANTIGO = Object.fromEntries([...CATEGORIAS.cardapio, ...CATEGORIAS.festa].map((c) => [c.id, c.preparo]))
-export const preparoDe = (item) => TIPOS_PREPARO['preparo' in item ? item.preparo : PREPARO_ANTIGO[item.categoria]] ?? null
+// Pedido feito antes do preparo ser gravado no item: descobre pelo produto, no catálogo atual.
+export function completarPreparo(pedido, catalogo) {
+  if (!catalogo) return pedido
+  const categorias = categoriasDe(catalogo.loja)
+  return {
+    ...pedido,
+    itens: pedido.itens.map((it) => {
+      if (it.preparo || !it.produto_id) return it
+      const produto = catalogo.produtos.find((p) => p.id === it.produto_id)
+      const preparo = produto && categoriaDe(categorias, produto)?.preparo
+      return preparo ? { ...it, preparo } : it
+    })
+  }
+}
+
+export const preparoDe = (item) => TIPOS_PREPARO[item.preparo ?? PREPARO_ANTIGO[item.categoria]] ?? null
 
 // Pedidos antigos guardavam o pagamento só na entrega.
 export const pagamentoDe = (p) => p.pagamento ?? p.entrega?.pagamento ?? null

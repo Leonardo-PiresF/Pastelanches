@@ -11,7 +11,7 @@ import { liberarSom, somLiberado, tocarAviso, usePedidos } from './usePedidos.js
 import { useCatalogo } from '../../hooks/useCatalogo.js'
 import { Carregando, Erro } from '../../components/Estado.jsx'
 import { aoMudarSessao, modoDemo, sair, salvarLoja, sessaoAtual } from '../../lib/db.js'
-import { arquivo } from '../../lib/config.js'
+import { arquivo, completarPreparo } from '../../lib/config.js'
 import { PAPEIS, papelDe, vePedido } from '../../lib/papeis.js'
 import '../../styles/painel.css'
 
@@ -42,7 +42,7 @@ function Area({ aba, papel, aoSair }) {
   const cozinha = Boolean(estacao.cozinha)
   const { pedidos: todos, erro, recarregar, aoAtualizar } = usePedidos({ imprimirAoChegar, cozinha })
   // O banco já entrega só o que a estação pode ver; o filtro aqui cobre o modo demonstração.
-  const pedidos = todos?.filter((p) => vePedido(papel, p)) ?? null
+  const pedidos = todos?.filter((p) => vePedido(papel, p)).map((p) => completarPreparo(p, catalogo.dados)) ?? null
   const [erroLoja, setErroLoja] = useState('')
   // 'ligado', 'desligado', 'ligando' ou 'bloqueado' (o navegador ou o computador não liberou)
   const [som, setSom] = useState(() => (somLiberado() ? 'ligado' : 'desligado'))
