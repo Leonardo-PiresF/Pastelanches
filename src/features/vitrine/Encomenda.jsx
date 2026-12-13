@@ -67,6 +67,11 @@ export default function Encomenda({ categoria }) {
     if (dados && categoria) document.getElementById(`cat-${categoria}`)?.scrollIntoView()
   }, [dados, categoria])
 
+  // Qualquer aviso (falta horário, nome, endereço) aparece na tela, mesmo se a pessoa tocou na barra lá embaixo.
+  useEffect(() => {
+    if (problema) document.querySelector('.encomenda .erro-campo')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [problema])
+
   if (carregando) return <Carregando texto="Abrindo as encomendas…" />
   if (!dados) return <Erro texto={erro} aoTentar={recarregar} />
 
@@ -83,6 +88,9 @@ export default function Encomenda({ categoria }) {
   const taxa = f.entrega ? bairros.find((b) => b.nome === f.bairro)?.taxa ?? 0 : 0
   const total = carrinho.total + taxa
   const mudarCampo = (campo) => (e) => setF({ ...f, [campo]: e.target.value })
+
+  // No celular o formulário fica embaixo da lista inteira de salgados: a barra leva direto até ele.
+  const irParaDetalhes = () => document.getElementById('titulo-como')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   async function enviar() {
     if (!carrinho.quantidade) return setProblema('Escolha pelo menos um salgado.')
@@ -255,8 +263,8 @@ export default function Encomenda({ categoria }) {
             <b>{brl(total)}</b>
           </span>
         </span>
-        <button type="button" className="botao-gema" disabled={enviando} onClick={enviar}>
-          {enviando ? 'Enviando…' : 'Enviar encomenda'}
+        <button type="button" className="botao-gema" disabled={enviando || !carrinho.quantidade} onClick={horario ? enviar : irParaDetalhes}>
+          {enviando ? 'Enviando…' : horario ? 'Enviar encomenda' : 'Escolher dia e hora'}
         </button>
       </div>
     </div>
