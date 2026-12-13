@@ -10,9 +10,9 @@ export function janelaDoDia(dia, { agenda, especiais, feriados }) {
   return semana.on ? { ini: semana.ini, fim: semana.fim } : { fechado: true, motivo: 'Fechado' }
 }
 
-// Fritos podem ser para o mesmo dia, com uma folga mínima para a cozinha.
+// Fritos podem ser para o mesmo dia, com meia hora de folga para a cozinha.
 // Salgados de forno só a partir do dia seguinte (a mesma regra vale no banco).
-export const FOLGA_MESMO_DIA_MIN = 60
+export const FOLGA_MESMO_DIA_MIN = 30
 
 export function montarDias({ agenda, especiais, feriados, ocupados, agora = new Date(), quantos = 21, deForno = false }) {
   const lotacao = new Map(ocupados.map((o) => [new Date(o.retirada_em).getTime(), o.qtd]))

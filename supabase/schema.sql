@@ -239,8 +239,8 @@ begin
 
   if v_tipo = 'encomenda' then
     v_retirada := (p->>'retirada_em')::timestamptz;
-    -- Fritos podem ser no mesmo dia, com 1 hora de folga; salgados de forno só a partir de amanhã.
-    if v_retirada is null or v_retirada < now() + interval '1 hour' then
+    -- Fritos podem ser no mesmo dia, com meia hora de folga; salgados de forno só a partir de amanhã.
+    if v_retirada is null or v_retirada < now() + interval '30 minutes' then
       raise exception 'escolha um horário de retirada';
     end if;
     if v_forno and (v_retirada at time zone 'America/Bahia')::date <= (now() at time zone 'America/Bahia')::date then

@@ -243,5 +243,5 @@ insert into bairros (nome, taxa) values
   ('Vila Nobre', 7)
 on conflict (nome) do nothing;
 
-insert into loja (id, cozinha_aberta, agenda, banner) values (1, true, '{"semana":[{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"}],"intervalo":60,"limite":3}'::jsonb, '{"ativo":true,"titulo":"Mini salgados","texto":"Cada sabor sai com 25 unidades. Retire na loja ou receba em casa no dia e horário que escolher.","preco":27.5,"foto":"/fotos/banner-salgados.webp"}'::jsonb)
+insert into loja (id, cozinha_aberta, agenda, banner) values (1, true, '{"semana":[{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"},{"on":true,"ini":"14:00","fim":"22:00"}],"intervalo":30,"limite":3}'::jsonb, '{"ativo":true,"titulo":"Mini salgados","texto":"Cada sabor sai com 25 unidades. Retire na loja ou receba em casa no dia e horário que escolher.","preco":27.5,"foto":"/fotos/banner-salgados.webp"}'::jsonb)
 on conflict (id) do nothing;

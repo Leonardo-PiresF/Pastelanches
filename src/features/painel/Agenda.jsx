@@ -57,7 +57,7 @@ function Semana({ agenda }) {
           <input type="number" min="1" max="20" value={rascunho.limite} onChange={mudar('limite')} />
         </label>
       </div>
-      <p className="dica">Fritos, canudos e pastéis podem ser encomendados para o mesmo dia, com 1 hora de folga. Salgados de forno, só a partir do dia seguinte.</p>
+      <p className="dica">Fritos, canudos e pastéis podem ser encomendados para o mesmo dia, com meia hora de folga. Salgados de forno, só a partir do dia seguinte.</p>
       <div className="linha-botoes">
         <button type="button" className="botao" disabled={!alterado} onClick={salvar}>Salvar horários</button>
         <span role="status" className="dica">{estado}</span>

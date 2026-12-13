@@ -322,7 +322,7 @@ export const BAIRROS = [
 
 export const AGENDA_PADRAO = {
   semana: Array.from({ length: 7 }, () => ({ on: true, ini: '14:00', fim: '22:00' })),
-  intervalo: 60,
+  intervalo: 30,
   limite: 3
 }
 
