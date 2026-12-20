@@ -180,7 +180,7 @@ incluir('congelados', [
     ['Almofadinha de camarão', 22.5], ['Boliviano de carne', 22.5], ['Bolinho de bacalhau', 22.5],
     ['Enroladinho de salsicha', 22.5], ['Mineirinho', 22.5], ['Quibe', 22.5], ['Pastel de camarão frito', 25]
   ].map(([nome, preco], i) => ({ id: `congelado-${i + 1}`, nome, preco, unidade: '25 un' })),
-  { id: 'congelado-pastel-queijo', nome: 'Pastel de queijo', preco: 20, unidade: '25 un' },
+  { id: 'congelado-pastel-queijo', nome: 'Pastel de queijo frito', preco: 20, unidade: '25 un' },
   { id: 'congelado-esfiha', nome: 'Esfiha fechada', preco: 20, unidade: '25 un', sabores: sabores('Sabor', ['Carne', 'Frango']) },
   { id: 'congelado-pastel-forno', nome: 'Pastel de forno', preco: 22.5, unidade: '25 un', sabores: sabores('Sabor', ['Carne', 'Frango', 'Queijo']) },
   { id: 'congelado-paozinho', nome: 'Pãozinho de salsicha', preco: 20, unidade: '13 un' },

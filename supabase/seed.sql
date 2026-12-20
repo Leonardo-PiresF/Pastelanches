@@ -105,7 +105,7 @@ insert into produtos (id, catalogo, categoria, numero, nome, descricao, preco, t
   ('congelado-14', 'cardapio', 'congelados', null, 'Mineirinho', null, 22.5, null, null, '25 un', '/fotos/banner-congelados.webp', false, true, 101),
   ('congelado-15', 'cardapio', 'congelados', null, 'Quibe', null, 22.5, null, null, '25 un', '/fotos/banner-congelados.webp', false, true, 102),
   ('congelado-16', 'cardapio', 'congelados', null, 'Pastel de camarão frito', null, 25, null, null, '25 un', '/fotos/banner-congelados.webp', false, true, 103),
-  ('congelado-pastel-queijo', 'cardapio', 'congelados', null, 'Pastel de queijo', null, 20, null, null, '25 un', '/fotos/banner-congelados.webp', false, true, 104),
+  ('congelado-pastel-queijo', 'cardapio', 'congelados', null, 'Pastel de queijo frito', null, 20, null, null, '25 un', '/fotos/banner-congelados.webp', false, true, 104),
   ('congelado-esfiha', 'cardapio', 'congelados', null, 'Esfiha fechada', null, 20, null, '{"rotulo":"Sabor","opcoes":["Carne","Frango"],"max":1}'::jsonb, '25 un', '/fotos/banner-congelados.webp', false, true, 105),
   ('congelado-pastel-forno', 'cardapio', 'congelados', null, 'Pastel de forno', null, 22.5, null, '{"rotulo":"Sabor","opcoes":["Carne","Frango","Queijo"],"max":1}'::jsonb, '25 un', '/fotos/banner-congelados.webp', false, true, 106),
   ('congelado-paozinho', 'cardapio', 'congelados', null, 'Pãozinho de salsicha', null, 20, null, null, '13 un', '/fotos/banner-congelados.webp', false, true, 107),
