@@ -48,14 +48,6 @@ export default function Encomendas({ pedidos, aoAtualizar, cozinha = false, moto
 
   return (
     <section className="encomendas" aria-label="Encomendas">
-      {atrasadas.length > 0 && (
-        <section className="atrasadas" aria-label="Atrasadas">
-          <h2>Atrasadas <span>{atrasadas.length}</span></h2>
-          <p className="dica">O dia passou e ninguém marcou como entregue.</p>
-          <div className="atrasadas-lista">{atrasadas.map(cartao)}</div>
-        </section>
-      )}
-
       {abertas.length > 0 && (
         <details className="encomendas-producao" open>
           <summary>Produção por dia</summary>
@@ -98,6 +90,15 @@ export default function Encomendas({ pedidos, aoAtualizar, cozinha = false, moto
         </summary>
         <div className="encerrados-lista">{encerradas.map(cartao)}</div>
       </details>
+
+      {/* Por último e recolhidas: o destaque é dos pedidos atuais, mas ainda dá para fechar as esquecidas. */}
+      {atrasadas.length > 0 && (
+        <details className="encerrados atrasadas">
+          <summary>Atrasadas: {atrasadas.length}</summary>
+          <p className="dica">O dia passou e ninguém marcou como entregue.</p>
+          <div className="encerrados-lista">{atrasadas.map(cartao)}</div>
+        </details>
+      )}
     </section>
   )
 }

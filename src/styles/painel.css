@@ -117,17 +117,16 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 
 .encerrados { margin-top: 28px; }
 .encerrados summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
-.encerrados-lista, .atrasadas-lista { display: grid; gap: 12px; }
+.encerrados-lista { display: grid; gap: 12px; }
 @media (min-width: 900px) {
-  .encerrados-lista, .atrasadas-lista { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .encerrados-lista { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
 }
-.atrasadas { display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; border-bottom: 2px solid var(--selo); }
-.atrasadas h2 { font-size: var(--t-20); display: flex; align-items: baseline; gap: 8px; color: var(--selo-escuro); }
-.atrasadas h2 span { font: 600 14px var(--texto); }
 
 /* Encomendas: quatro colunas, então duas por linha nas telas médias */
 .encomendas { display: flex; flex-direction: column; gap: 20px; }
 .encomendas .encerrados { margin-top: 8px; }
+.encomendas .atrasadas { margin-top: -12px; }
+.atrasadas .dica { margin-bottom: 10px; }
 @media (min-width: 700px) {
   .fila.fila-encomendas { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
