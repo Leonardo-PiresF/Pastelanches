@@ -29,7 +29,11 @@ function TituloDia({ dia }) {
 function producao(lista) {
   const total = {}
   lista.filter(valePedido).forEach((p) =>
-    p.itens.forEach((it) => { total[it.nome] = (total[it.nome] ?? 0) + it.qtd }))
+    p.itens.forEach((it) => {
+      // O resumo já soma em unidades: tira o "25" que alguns nomes do cardápio trazem na frente.
+      const nome = it.nome.replace(/^25\s+/, '')
+      total[nome] = (total[nome] ?? 0) + it.qtd
+    }))
   return Object.entries(total).sort((a, b) => b[1] - a[1])
 }
 
@@ -48,24 +52,6 @@ export default function Encomendas({ pedidos, aoAtualizar, cozinha = false, moto
 
   return (
     <section className="encomendas" aria-label="Encomendas">
-      {abertas.length > 0 && (
-        <details className="encomendas-producao" open>
-          <summary>Produção por dia</summary>
-          <div className="encomendas-producao-lista">
-            {porDia(abertas).map(([dia, lista]) => (
-              <div key={dia} className="producao">
-                <h3><TituloDia dia={dia} /></h3>
-                <ul>
-                  {producao(lista).map(([nome, vezes]) => (
-                    <li key={nome}><b>{vezes * 25}</b> {nome}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
-
       <div className="fila fila-encomendas">
         {COLUNAS.map(([status, titulo]) => {
           const lista = abertas.filter((p) => p.status === status)
@@ -84,6 +70,25 @@ export default function Encomendas({ pedidos, aoAtualizar, cozinha = false, moto
         })}
       </div>
 
+      {/* Daqui para baixo tudo vem fechado: o que aparece na tela são os pedidos atuais. */}
+      {abertas.length > 0 && (
+        <details className="encomendas-producao">
+          <summary>Produção por dia</summary>
+          <div className="encomendas-producao-lista">
+            {porDia(abertas).map(([dia, lista]) => (
+              <div key={dia} className="producao">
+                <h3><TituloDia dia={dia} /></h3>
+                <ul>
+                  {producao(lista).map(([nome, vezes]) => (
+                    <li key={nome}><b>{vezes * 25}</b> {nome}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+
       <details className="encerrados">
         <summary>
           Entregues e encerradas: {encerradas.length}{!cozinha && ` · ${brl(faturado)} entregues`}
@@ -91,7 +96,6 @@ export default function Encomendas({ pedidos, aoAtualizar, cozinha = false, moto
         <div className="encerrados-lista">{encerradas.map(cartao)}</div>
       </details>
 
-      {/* Por último e recolhidas: o destaque é dos pedidos atuais, mas ainda dá para fechar as esquecidas. */}
       {atrasadas.length > 0 && (
         <details className="encerrados atrasadas">
           <summary>Atrasadas: {atrasadas.length}</summary>
