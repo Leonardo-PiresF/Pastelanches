@@ -12,6 +12,7 @@ import { useCatalogo } from '../../hooks/useCatalogo.js'
 import { Carregando, Erro } from '../../components/Estado.jsx'
 import { aoMudarSessao, modoDemo, sair, salvarLoja, sessaoAtual } from '../../lib/db.js'
 import { arquivo, completarPreparo } from '../../lib/config.js'
+import { atrasada } from '../../lib/tempo.js'
 import { PAPEIS, papelDe, vePedido } from '../../lib/papeis.js'
 import '../../styles/painel.css'
 
@@ -59,7 +60,9 @@ function Area({ aba, papel, aoSair }) {
     return () => window.removeEventListener('pointerdown', ativarSom)
   }, [som])
 
-  const pendentes = pedidos?.filter((p) => p.status === 'novo').length ?? 0
+  // Encomenda atrasada não é pedido novo: não toca nem conta, fica na área "Atrasadas".
+  const esperando = pedidos?.filter((p) => p.status === 'novo' && !atrasada(p)) ?? []
+  const pendentes = esperando.length
   useEffect(() => {
     document.title = pendentes ? `(${pendentes}) Painel · Pastelanches` : 'Painel · Pastelanches'
   }, [pendentes])
@@ -78,7 +81,7 @@ function Area({ aba, papel, aoSair }) {
   const alternarCozinha = () =>
     salvarLoja({ cozinha_aberta: !cozinhaAberta }).then(() => setErroLoja('')).catch((e) => setErroLoja(e.message))
 
-  const novasEncomendas = pedidos?.filter((p) => p.tipo === 'encomenda' && p.status === 'novo').length ?? 0
+  const novasEncomendas = esperando.filter((p) => p.tipo === 'encomenda').length
   const pedidosNovos = pendentes - novasEncomendas
 
   // Enquanto houver pedido esperando, o aviso repete a cada 30 segundos.

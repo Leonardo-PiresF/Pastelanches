@@ -1,8 +1,8 @@
 import { supabase, temSupabase } from './supabase.js'
 import { AGENDA_PADRAO, BANNER_PADRAO, BAIRROS, PRODUTOS, PROMOCOES } from '../data/cardapio.js'
 import { recalcularItens, somar } from './pedido.js'
-import { diaDe, momento, somarDias } from './tempo.js'
-import { PAGAMENTOS, valePedido } from './config.js'
+import { atrasada, diaDe, momento, somarDias } from './tempo.js'
+import { ENCERRADOS, PAGAMENTOS, valePedido } from './config.js'
 
 // Camada única de dados. Com as variáveis do Supabase, usa o banco.
 // Sem elas, roda em modo demonstração com tudo guardado no navegador.
@@ -229,17 +229,17 @@ export async function horariosOcupados(de, ate) {
 }
 
 // ---------------------------------------------------------------
-// Painel: pedidos de ontem para cá e encomendas por vir
+// Painel: pedidos de ontem para cá, encomendas por vir e as antigas que ninguém fechou
 // ---------------------------------------------------------------
 export async function listarPedidos() {
   const desde = momento(somarDias(diaDe(), -1), '00:00').toISOString()
   if (modoDemo) {
-    return lerDemo().pedidos.filter((p) => p.criado_em >= desde || (p.retirada_em && p.retirada_em >= desde))
+    return lerDemo().pedidos.filter((p) => p.criado_em >= desde || (p.retirada_em && p.retirada_em >= desde) || atrasada(p))
   }
   const { data, error } = await supabase
     .from('pedidos')
     .select('*')
-    .or(`criado_em.gte.${desde},retirada_em.gte.${desde}`)
+    .or(`criado_em.gte.${desde},retirada_em.gte.${desde},and(tipo.eq.encomenda,status.not.in.(${ENCERRADOS.join(',')}))`)
     .order('criado_em', { ascending: false })
     .limit(500)
   falhou(error)

@@ -1,4 +1,4 @@
-import { LOJA } from './config.js'
+import { ENCERRADOS, LOJA } from './config.js'
 
 // Loja e cliente ficam no mesmo fuso (Bahia, UTC-3, sem horário de verão).
 // Toda data "do dia" sai daqui para o painel e a vitrine concordarem com o banco.
@@ -15,6 +15,10 @@ export const diaDe = (data = new Date()) => {
   const p = partes(data)
   return `${p.year}-${p.month}-${p.day}`
 }
+
+// Encomenda cujo dia passou e que ninguém fechou (entregue, recusada ou cancelada).
+export const atrasada = (p, hoje = diaDe()) =>
+  p.tipo === 'encomenda' && !ENCERRADOS.includes(p.status) && diaDe(new Date(p.retirada_em)) < hoje
 
 export const horaDe = (data) => {
   const p = partes(new Date(data))
