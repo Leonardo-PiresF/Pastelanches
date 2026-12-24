@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { useState } from 'react'
 import { ENCERRADOS, valePedido } from '../../lib/config.js'
 import CartaoPedido from './CartaoPedido.jsx'
 import { Vazio } from '../../components/Estado.jsx'
@@ -14,17 +14,8 @@ const COLUNAS = [
 ]
 
 const diaDaRetirada = (p) => diaDe(new Date(p.retirada_em))
-
-// [[dia, pedidos]], na ordem em que a lista já vem (retirada mais próxima primeiro).
-function porDia(lista) {
-  const dias = {}
-  lista.forEach((p) => { (dias[diaDaRetirada(p)] ??= []).push(p) })
-  return Object.entries(dias)
-}
-
-function TituloDia({ dia }) {
-  return <>{dia === diaDe() ? 'Hoje' : SEMANA[diaDaSemana(dia)]} <span>{rotuloDia(dia).data}</span></>
-}
+const estaAberta = (p) => !ENCERRADOS.includes(p.status)
+const nomeDoDia = (dia) => `${dia === diaDe() ? 'Hoje' : SEMANA[diaDaSemana(dia)]} ${rotuloDia(dia).data}`
 
 function producao(lista) {
   const total = {}
@@ -44,47 +35,67 @@ export default function Encomendas({ pedidos, aoAtualizar, cozinha = false, moto
     .sort((a, b) => a.retirada_em.localeCompare(b.retirada_em))
   const atrasadas = encomendas.filter((p) => atrasada(p, hoje))
   const marcadas = encomendas.filter((p) => diaDaRetirada(p) >= hoje)
-  const abertas = marcadas.filter((p) => !ENCERRADOS.includes(p.status))
-  const encerradas = marcadas.filter((p) => ENCERRADOS.includes(p.status))
+
+  // Um dia de cada vez, para não misturar. Abre em hoje; sem nada marcado para hoje,
+  // abre no próximo dia que tem encomenda em aberto.
+  const [escolhido, setEscolhido] = useState(() => {
+    const proxima = marcadas.some((p) => diaDaRetirada(p) === hoje) ? null : marcadas.find(estaAberta)
+    return proxima ? diaDaRetirada(proxima) : hoje
+  })
+  const dias = [...new Set([hoje, ...marcadas.map(diaDaRetirada)])]
+  const dia = dias.includes(escolhido) ? escolhido : hoje
+
+  const doDia = marcadas.filter((p) => diaDaRetirada(p) === dia)
+  const abertas = doDia.filter(estaAberta)
+  const encerradas = doDia.filter((p) => !estaAberta(p))
   const faturado = encerradas.filter((p) => p.status === 'finalizado').reduce((s, p) => s + p.totais.total, 0)
+  const resumo = producao(abertas)
 
   const cartao = (p) => <CartaoPedido key={p.id} pedido={p} aoAtualizar={aoAtualizar} cozinha={cozinha} motoboys={motoboys} />
 
   return (
     <section className="encomendas" aria-label="Encomendas">
+      <nav className="encomendas-datas" aria-label="Dia da retirada">
+        {dias.map((d) => {
+          const lista = marcadas.filter((p) => diaDaRetirada(p) === d)
+          const emAberto = lista.filter(estaAberta).length
+          const novas = lista.filter((p) => p.status === 'novo').length
+          return (
+            <button key={d} type="button" aria-pressed={d === dia} onClick={() => setEscolhido(d)}>
+              <b>{nomeDoDia(d)}</b>
+              <small>
+                {emAberto ? `${emAberto} em aberto` : lista.length ? 'tudo encerrado' : 'nenhuma'}
+                {novas > 0 && <em>{novas} {novas === 1 ? 'nova' : 'novas'}</em>}
+              </small>
+            </button>
+          )
+        })}
+      </nav>
+
       <div className="fila fila-encomendas">
         {COLUNAS.map(([status, titulo]) => {
           const lista = abertas.filter((p) => p.status === status)
           return (
             <section key={status} className="fila-coluna" aria-label={titulo}>
               <h2>{titulo} <span>{lista.length}</span></h2>
-              {porDia(lista).map(([dia, doDia]) => (
-                <Fragment key={dia}>
-                  <h3 className="fila-dia"><TituloDia dia={dia} /></h3>
-                  {doDia.map(cartao)}
-                </Fragment>
-              ))}
-              {!lista.length && <Vazio texto={status === 'novo' ? 'Nenhuma encomenda esperando confirmação. Quando entrar, toca um aviso.' : 'Nada aqui agora.'} />}
+              {lista.length
+                ? lista.map(cartao)
+                : <Vazio texto={status === 'novo' ? 'Nenhuma esperando confirmação neste dia.' : 'Nada aqui agora.'} />}
             </section>
           )
         })}
       </div>
 
       {/* Daqui para baixo tudo vem fechado: o que aparece na tela são os pedidos atuais. */}
-      {abertas.length > 0 && (
+      {resumo.length > 0 && (
         <details className="encomendas-producao">
-          <summary>Produção por dia</summary>
-          <div className="encomendas-producao-lista">
-            {porDia(abertas).map(([dia, lista]) => (
-              <div key={dia} className="producao">
-                <h3><TituloDia dia={dia} /></h3>
-                <ul>
-                  {producao(lista).map(([nome, vezes]) => (
-                    <li key={nome}><b>{vezes * 25}</b> {nome}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          <summary>Produção do dia</summary>
+          <div className="producao">
+            <ul>
+              {resumo.map(([nome, vezes]) => (
+                <li key={nome}><b>{vezes * 25}</b> {nome}</li>
+              ))}
+            </ul>
           </div>
         </details>
       )}
