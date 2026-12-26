@@ -70,7 +70,7 @@ export default function Cupom({ codigo, cozinha = false }) {
           </p>
         )}
         {!cozinha && pagamentoDe(p) && (
-          <p className="cupom-pagamento">PAGAMENTO: {pagamentoDe(p).toUpperCase()}{p.entrega?.troco && ` · TROCO P/ ${p.entrega.troco}`}</p>
+          <p className="cupom-pagamento">{p.pago ? 'PAGO' : 'PAGAMENTO'}: {pagamentoDe(p).toUpperCase()}{p.entrega?.troco && ` · TROCO P/ ${p.entrega.troco}`}</p>
         )}
         {p.retirada_em && <p><b>{p.entrega ? 'ENTREGA' : 'RETIRADA'} {quando(p.retirada_em).toUpperCase()}</b></p>}
         <hr />

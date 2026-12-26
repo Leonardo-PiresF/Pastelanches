@@ -94,7 +94,10 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 .cartao-pedido-itens em { display: block; padding-left: 26px; font-size: var(--t-13); color: var(--selo-escuro); font-style: normal; font-weight: 600; }
 .cartao-pedido-entrega, .cartao-pedido-obs { padding: 8px 10px; border-radius: 10px; background: var(--massa); font-size: 14px; line-height: 1.45; }
 .cartao-pedido-total { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--filete); }
-.cartao-pedido-pagamento { font-size: 14px; }
+.cartao-pedido-pagamento { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 14px; }
+.cartao-pedido-pagamento small { color: var(--texto-2); }
+.link-totem { overflow-wrap: anywhere; user-select: all; }
+.selo-pago { padding: 3px 9px; border-radius: 6px; background: var(--ok); color: var(--papel); font-size: 12px; font-weight: 800; text-transform: uppercase; }
 .cartao-pedido-pagamento b { font-weight: 800; }
 .tipo-preparo { font-weight: 800; text-transform: uppercase; font-size: 14px; letter-spacing: .02em; }
 .tipo-preparo.congelado { color: #12457A; }

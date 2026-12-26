@@ -57,6 +57,7 @@ create table if not exists loja (
 );
 alter table loja add column if not exists banner jsonb;
 alter table loja add column if not exists motoboys jsonb not null default '[]'::jsonb;  -- [{ nome, telefone }]
+alter table loja add column if not exists totem jsonb;  -- { modo: 'desligado'|'simulacao'|'tef', agente }
 alter table loja add column if not exists categorias jsonb;  -- { cardapio: [{ id, nome, dica, preparo }], festa: [...] }
 
 -- Categorias de fábrica (iguais às do site). Valem até a loja editar as dela no painel.
@@ -96,6 +97,22 @@ create table if not exists pedidos (
 
 -- Bancos criados antes: forma de pagamento em todo pedido e o status "cancelado".
 alter table pedidos add column if not exists pagamento text;
+alter table pedidos add column if not exists origem text not null default 'site';  -- 'site' ou 'totem'
+-- Pago: cartão aprovado no pinpad do totem, ou a equipe marcou no painel (Pix conferido, caixa).
+alter table pedidos add column if not exists pago boolean not null default false;
+-- Chave do totem: só quem abre o site com ela manda pedido como totem (sem WhatsApp, pago no cartão).
+-- Fica fora da tabela loja porque aquela é pública. O gerente vê o link completo no painel.
+create table if not exists totem_acesso (
+  id int primary key default 1 check (id = 1),
+  chave text not null default md5(gen_random_uuid()::text || gen_random_uuid()::text)
+);
+insert into totem_acesso (id) values (1) on conflict (id) do nothing;
+
+create or replace function totem_autorizado(p_chave text) returns boolean
+language sql stable security definer set search_path = public
+as $$ select exists (select 1 from totem_acesso where chave = p_chave) $$;
+
+alter table pedidos add column if not exists pagamento_detalhe jsonb;  -- { via: 'tef', tipo, nsu, autorizacao, bandeira }
 alter table pedidos drop constraint if exists pedidos_status_check;
 alter table pedidos add constraint pedidos_status_check
   check (status in ('novo', 'aceito', 'preparo', 'pronto', 'finalizado', 'recusado', 'cancelado'));
@@ -154,6 +171,10 @@ declare
   v_retirada timestamptz;
   v_forno boolean := false;
   v_preparo text;
+  -- Totem da loja: só mesa ou retirada, sem WhatsApp (o cliente está ali na frente).
+  v_pago boolean := false;  -- cartão aprovado no pinpad do totem
+  v_totem boolean := coalesce(p->>'origem' = 'totem' and p->>'tipo' in ('mesa', 'retirada')
+    and totem_autorizado(p->>'chave_totem'), false);
   v_com_entrega boolean := v_tipo = 'delivery' or (v_tipo = 'encomenda' and jsonb_typeof(p->'entrega') = 'object');
 begin
   -- Privacidade: pedidos com mais de 6 meses perdem nome, WhatsApp, endereço e observação.
@@ -171,7 +192,22 @@ begin
   if coalesce(char_length(p->'cliente'->>'nome'), 0) not between 1 and 60 then
     raise exception 'informe o nome';
   end if;
-  if char_length(regexp_replace(coalesce(p->'cliente'->>'telefone', ''), '\D', '', 'g')) < 10 then
+  if p->>'pago' = 'true' then
+    if not v_totem or coalesce(p->'pagamento_detalhe'->>'nsu', '') = '' then
+      raise exception 'totem não autorizado a registrar pagamento';
+    end if;
+    v_pago := true;
+    -- A mesma cobrança enviada de novo (a internet caiu na resposta) devolve o pedido já gravado.
+    perform pg_advisory_xact_lock(hashtext(p->'pagamento_detalhe'->>'nsu'));
+    return query select pd.codigo, pd.senha from pedidos pd
+      where pd.origem = 'totem' and pd.criado_em > now() - interval '1 day'
+        and pd.pagamento_detalhe->>'nsu' = left(p->'pagamento_detalhe'->>'nsu', 40);
+    if found then return; end if;
+  end if;
+  if p->>'origem' = 'totem' and not v_totem then
+    raise exception 'totem não autorizado. Chame um atendente';
+  end if;
+  if not v_totem and char_length(regexp_replace(coalesce(p->'cliente'->>'telefone', ''), '\D', '', 'g')) < 10 then
     raise exception 'informe um WhatsApp válido';
   end if;
   if jsonb_array_length(coalesce(p->'itens', '[]'::jsonb)) not between 1 and 60 then
@@ -231,6 +267,10 @@ begin
     );
   end loop;
 
+  if v_pago and (p->'pagamento_detalhe'->>'valor')::numeric is distinct from v_subtotal then
+    raise exception 'o valor cobrado não bate com o pedido';
+  end if;
+
   -- Delivery e encomenda com entrega pagam a taxa do bairro.
   if v_com_entrega then
     select taxa into v_taxa from bairros where nome = p->'entrega'->>'bairro' and ativo;
@@ -258,11 +298,11 @@ begin
 
   v_codigo := 'PL' || upper(substr(md5(gen_random_uuid()::text), 1, 5));
 
-  insert into pedidos (codigo, senha, tipo, mesa, cliente, entrega, itens, totais, retirada_em, observacoes, pagamento)
+  insert into pedidos (codigo, senha, tipo, mesa, cliente, entrega, itens, totais, retirada_em, observacoes, pagamento, origem, pago, pagamento_detalhe)
   values (
     v_codigo, v_senha, v_tipo,
     null,  -- mesas sem numeração: o cliente retira no balcão pela senha
-    jsonb_build_object('nome', left(p->'cliente'->>'nome', 60), 'telefone', left(p->'cliente'->>'telefone', 20)),
+    jsonb_strip_nulls(jsonb_build_object('nome', left(p->'cliente'->>'nome', 60), 'telefone', left(p->'cliente'->>'telefone', 20))),
     case when v_com_entrega then jsonb_build_object(
       'bairro', p->'entrega'->>'bairro',
       'endereco', left(p->'entrega'->>'endereco', 160),
@@ -272,7 +312,16 @@ begin
     jsonb_build_object('subtotal', v_subtotal, 'taxa', v_taxa, 'total', v_subtotal + v_taxa),
     v_retirada,
     left(p->>'observacoes', 300),
-    coalesce(p->>'pagamento', p->'entrega'->>'pagamento')
+    coalesce(p->>'pagamento', p->'entrega'->>'pagamento'),
+    case when v_totem then 'totem' else 'site' end,
+    -- Só o totem informa cartão aprovado no pinpad. O NSU fica no pedido para conferir no extrato da Stone.
+    v_pago,
+    case when v_pago then jsonb_build_object(
+      'via', 'tef',
+      'tipo', left(p->'pagamento_detalhe'->>'tipo', 10),
+      'nsu', left(p->'pagamento_detalhe'->>'nsu', 40),
+      'autorizacao', left(p->'pagamento_detalhe'->>'autorizacao', 20),
+      'bandeira', left(p->'pagamento_detalhe'->>'bandeira', 30)) end
   );
 
   return query select v_codigo, v_senha;
@@ -305,6 +354,7 @@ as $$
   group by retirada_em
 $$;
 
+grant execute on function totem_autorizado(text) to anon, authenticated;
 grant execute on function criar_pedido(jsonb), status_pedido(text), horarios_ocupados(date, date) to anon, authenticated;
 
 -- ---------------------------------------------------------------
@@ -371,6 +421,12 @@ drop policy if exists "equipe le pedidos" on pedidos;
 create policy "equipe le pedidos" on pedidos for select to authenticated using (ve_pedido(tipo));
 drop policy if exists "equipe atualiza pedidos" on pedidos;
 create policy "equipe atualiza pedidos" on pedidos for update to authenticated using (ve_pedido(tipo)) with check (ve_pedido(tipo));
+
+alter table totem_acesso enable row level security;
+revoke all on totem_acesso from anon;
+grant select on totem_acesso to authenticated;
+drop policy if exists "gerente ve chave" on totem_acesso;
+create policy "gerente ve chave" on totem_acesso for select to authenticated using (papel() = 'gerente');
 
 -- Permissões explícitas: não dependem da opção "Grant API access to new tables
 -- automatically" do projeto. As políticas acima continuam decidindo o que cada um vê.

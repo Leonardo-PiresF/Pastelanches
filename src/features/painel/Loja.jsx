@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import QrCode from './QrCode.jsx'
 import { LOJA } from '../../lib/config.js'
 import CampoPreco from './CampoPreco.jsx'
 import { mascaraTelefone, somenteDigitos } from '../../lib/formato.js'
-import { removerBairro, salvarBairro, salvarLoja } from '../../lib/db.js'
+import { chaveTotem, removerBairro, salvarBairro, salvarLoja } from '../../lib/db.js'
+import { AGENTE_PADRAO, configTotem } from '../../lib/tef.js'
 
 function imprimirFolha(id) {
   document.body.dataset.imprimir = id
@@ -94,6 +95,45 @@ function Motoboys({ motoboys }) {
   )
 }
 
+const MODOS_CARTAO = [
+  ['desligado', 'No caixa', 'Crédito e débito: o cliente paga no caixa mostrando a senha.'],
+  ['simulacao', 'Simulação', 'Para testar o totem: aprova sem cobrar nada. Não deixe ligado com a loja aberta.'],
+  ['tef', 'Maquininha do totem', 'Cobra no pinpad do totem pela integração com a Stone (TEF).']
+]
+
+function Totem({ loja }) {
+  const config = configTotem(loja)
+  const [agente, setAgente] = useState(config.agente)
+  const [erro, setErro] = useState('')
+  const salvar = (campos) => salvarLoja({ totem: { ...config, ...campos } }).then(() => setErro('')).catch((e) => setErro(e.message))
+  const [chave, setChave] = useState('')
+  useEffect(() => { chaveTotem().then(setChave).catch((e) => setErro(e.message)) }, [])
+  const link = `${window.location.origin}${window.location.pathname}#/totem/${chave}`
+
+  return (
+    <section className="painel-bloco" aria-label="Totem">
+      <h2>Totem de autoatendimento</h2>
+      <p className="dica">Endereço do totem: <b className="link-totem">{chave ? link : 'carregando…'}</b> Use só no aparelho: sem o link completo, o totem não abre. Pedidos do totem chegam como "Totem · Comer aqui" ou "Totem · Para levar".</p>
+      <fieldset>
+        <legend>Cartão no totem</legend>
+        <div className="seletor seletor-largo" role="group" aria-label="Cartão no totem">
+          {MODOS_CARTAO.map(([id, nome]) => (
+            <button key={id} type="button" aria-pressed={config.modo === id} onClick={() => salvar({ modo: id })}>{nome}</button>
+          ))}
+        </div>
+      </fieldset>
+      <p className="dica">{MODOS_CARTAO.find(([id]) => id === config.modo)[2]} Se a maquininha não responder, o totem volta sozinho para "pague no caixa".</p>
+      {config.modo === 'tef' && (
+        <label>
+          Endereço do agente TEF (no próprio totem)
+          <input value={agente} onChange={(e) => setAgente(e.target.value)} onBlur={() => agente.trim() !== config.agente && salvar({ agente: agente.trim() || AGENTE_PADRAO })} />
+        </label>
+      )}
+      {erro && <p className="erro-campo" role="alert">{erro}</p>}
+    </section>
+  )
+}
+
 function Mesas() {
   const [quantas, setQuantas] = useState(12)
   const base = `${window.location.origin}${window.location.pathname}`
@@ -101,10 +141,10 @@ function Mesas() {
   return (
     <section className="painel-bloco" aria-label="QR das mesas">
       <h2>QR Code das mesas</h2>
-      <p className="dica">O cliente aponta a câmera, o cardápio abre com o número da mesa e ele busca o pedido no balcão pela senha.</p>
+      <p className="dica">É o mesmo QR para todas as mesas: o cardápio abre no modo "Na mesa" e o cliente busca o pedido no balcão pela senha. Escolha quantas cópias imprimir.</p>
       <div className="linha-botoes">
         <label className="campo-curto">
-          Quantas mesas
+          Quantas cópias
           <input type="number" min="1" max="60" value={quantas} onChange={(e) => setQuantas(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} />
         </label>
         <button type="button" className="botao" onClick={() => imprimirFolha('mesas')}>Imprimir os QR</button>
@@ -112,8 +152,8 @@ function Mesas() {
       <div id="imprimir-mesas" className="grade-qr">
         {Array.from({ length: quantas }, (_, i) => (
           <figure key={i}>
-            <QrCode texto={`${base}?mesa=${i + 1}`} rotulo={`QR da mesa ${i + 1}`} tamanho={140} />
-            <figcaption><b>Mesa {i + 1}</b> Peça pelo celular e retire no balcão</figcaption>
+            <QrCode texto={`${base}?mesa`} rotulo="QR para pedir da mesa" tamanho={140} />
+            <figcaption><b>Peça pelo celular</b> Pague no caixa e retire no balcão</figcaption>
           </figure>
         ))}
       </div>
@@ -152,6 +192,7 @@ export default function Loja({ bairros, loja }) {
     <div className="loja-painel">
       <Bairros bairros={bairros} />
       <Motoboys motoboys={loja.motoboys ?? []} />
+      <Totem loja={loja} />
       <Mesas />
       <Avaliacao />
     </div>

@@ -26,7 +26,9 @@ export function quando(iso) {
 
 export const TIPO = { mesa: 'Mesa', delivery: 'Delivery', retirada: 'Retirada', encomenda: 'Encomenda' }
 
-export const tituloPedido = (p) => TIPO[p.tipo]
+// Pedido do totem: "Totem · Comer aqui" ou "Totem · Para levar".
+export const tituloPedido = (p) =>
+  p.origem === 'totem' ? `Totem · ${p.tipo === 'mesa' ? 'Comer aqui' : 'Para levar'}` : TIPO[p.tipo]
 
 // Senha sempre com 3 dígitos: 5 vira 005. Pedido ainda sem senha ("-", no plano B do WhatsApp) fica como está.
 export const senhaDe = (p) => (/^\d+$/.test(String(p.senha)) ? String(p.senha).padStart(3, '0') : String(p.senha))
@@ -84,7 +86,7 @@ export function mensagemMotoboy(p) {
 // Mensagem do "Avisar cliente", conforme o tipo e a etapa do pedido.
 export function mensagemCliente(p) {
   const oi = `Olá, ${p.cliente.nome.split(' ')[0]}. Aqui é da ${LOJA.nome}.`
-  if (p.status === 'recusado') return `${oi} Não conseguimos atender o pedido ${p.codigo}: ${p.motivo_recusa}. Nada foi cobrado.`
+  if (p.status === 'recusado') return `${oi} Não conseguimos atender o pedido ${p.codigo}: ${p.motivo_recusa}. ${p.pago ? 'Vamos combinar a devolução do valor pago.' : 'Nada foi cobrado.'}`
   if (p.status === 'cancelado') return `${oi} Seu pedido ${p.codigo} foi cancelado: ${p.motivo_recusa}.`
   if (p.tipo === 'encomenda') {
     if (p.status === 'pronto') return temEntrega(p)

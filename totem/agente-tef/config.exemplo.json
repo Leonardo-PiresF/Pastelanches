@@ -1,0 +1,12 @@
+{
+  "porta": 7777,
+  "adaptador": "simulador",
+  "origens": ["https://pastelanches.vercel.app"],
+  "stone": {
+    "url": "http://localhost:8000",
+    "stoneCode": "",
+    "sak": "",
+    "porta": "",
+    "parceiro": "PASTELANCHES TOTEM 1.0"
+  }
+}

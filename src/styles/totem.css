@@ -1,0 +1,143 @@
+/* Totem de autoatendimento: tela de toque em pé, tudo grande e a um toque de distância. */
+.totem {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--massa);
+  font-size: 20px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.totem button { cursor: pointer; }
+
+.totem-inicio, .totem-fim { align-items: center; justify-content: center; gap: 24px; padding: 48px 32px; text-align: center; background: var(--papel); }
+.totem-logo { width: 220px; height: 220px; }
+.totem-inicio h1 { font: 800 56px/1.1 var(--titulo); }
+.totem-inicio p { font-size: 28px; color: var(--texto-2); }
+.totem-como { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; width: min(100%, 820px); margin-top: 16px; }
+.totem-como button {
+  min-height: 220px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--selo);
+  color: var(--papel);
+  font: 800 40px var(--titulo);
+  box-shadow: var(--sombra-flutuante);
+}
+.totem-como button:active { transform: scale(.98); background: var(--selo-escuro); }
+
+.totem-topo { display: flex; align-items: center; gap: 16px; padding: 16px 24px; background: var(--fritura); color: var(--papel); }
+.totem-topo span { flex: 1; font: 800 28px var(--titulo); }
+.totem-trocar { min-height: 56px; padding: 0 20px; border: 2px solid rgb(255 255 255 / .4); border-radius: 14px; background: transparent; color: var(--papel); font-size: 18px; font-weight: 700; }
+
+.totem-cardapio { flex: 1; display: grid; grid-template-columns: 240px 1fr; min-height: 0; }
+.totem-categorias { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--papel); border-right: 1px solid var(--filete); overflow-y: auto; }
+.totem-categorias button { min-height: 72px; padding: 0 16px; border: 0; border-radius: 16px; background: transparent; color: var(--fritura); font-size: 20px; font-weight: 700; text-align: left; }
+.totem-categorias button[aria-pressed='true'] { background: var(--selo); color: var(--papel); }
+
+.totem-grade { list-style: none; margin: 0; padding: 16px 16px 140px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; align-content: start; overflow-y: auto; }
+.totem-grade button {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--papel);
+  text-align: left;
+  box-shadow: var(--sombra-leve);
+}
+.totem-grade button:active { transform: scale(.98); }
+.totem-foto { width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; object-fit: cover; margin-bottom: 6px; }
+.totem-item-nome { font-size: 21px; font-weight: 800; line-height: 1.2; }
+.totem-item-nome small { margin-right: 6px; color: var(--selo); }
+.totem-item-desc { font-size: 16px; color: var(--texto-2); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.totem-item-preco { margin-top: auto; padding-top: 6px; font-size: 22px; font-weight: 800; color: var(--selo-escuro); }
+
+.totem-painel { flex: 1; width: min(100%, 900px); margin: 0 auto; padding: 32px 24px 160px; display: flex; flex-direction: column; gap: 20px; }
+.totem-painel h1 { font: 800 40px var(--titulo); }
+.totem-itens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.totem-itens li { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 18px; background: var(--papel); }
+.totem-itens li > span { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.totem-itens small { font-size: 17px; color: var(--texto-2); }
+.totem-itens .stepper { transform: scale(1.35); transform-origin: right center; }
+.totem-nome { display: flex; flex-direction: column; gap: 8px; font-size: 20px; font-weight: 700; }
+.totem-nome input { min-height: 64px; font-size: 24px; }
+
+.totem-pagamentos { display: grid; gap: 16px; }
+.totem-pagamentos button { min-height: 120px; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 28px; border: 3px solid var(--filete); border-radius: 22px; background: var(--papel); text-align: left; }
+.totem-pagamentos b { font: 800 32px var(--titulo); }
+.totem-pagamentos small { font-size: 19px; color: var(--texto-2); }
+.totem-pagamentos button[aria-pressed='true'] { border-color: var(--selo); background: var(--selo-claro); }
+
+.totem-rodape {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  background: var(--papel);
+  box-shadow: 0 -8px 24px rgb(24 24 27 / .12);
+}
+.totem-total { flex: 1; display: flex; flex-direction: column; font: 800 34px var(--titulo); font-variant-numeric: tabular-nums; }
+.totem-total small { font-size: 17px; font-weight: 600; color: var(--texto-2); }
+.totem-botao, .totem-botao-secundario { min-height: 84px; padding: 0 36px; border: 0; border-radius: 20px; font: 800 26px var(--titulo); }
+.totem-botao { background: var(--selo); color: var(--papel); }
+.totem-botao:disabled { background: var(--apagado); }
+.totem-botao-secundario { background: var(--massa); color: var(--fritura); }
+
+.totem-rotulo { font-size: 28px; font-weight: 700; color: var(--texto-2); }
+.totem-senha { font: 900 180px/1 var(--titulo); font-variant-numeric: tabular-nums; }
+.totem-fim > p { font-size: 26px; }
+.totem-aviso { padding: 20px 28px; border-radius: 18px; background: var(--gema); font-weight: 800; }
+.totem-pix { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; border-radius: 24px; background: var(--massa); }
+.totem-pix h2 { font: 800 34px var(--titulo); }
+.totem-qr { width: 360px; height: 360px; }
+
+/* A folha de opções (sabor, tamanho) fica maior no totem */
+.totem ~ dialog.folha, .totem dialog.folha { font-size: 20px; }
+
+/* Comprovante: invisível na tela, único conteúdo na impressão de 80 mm */
+.totem-ticket { display: none; }
+@media print {
+  @page { size: 80mm auto; margin: 0; }
+  body * { visibility: hidden; }
+  .totem-ticket, .totem-ticket * { visibility: visible; }
+  .totem-ticket {
+    display: block;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 72mm;
+    padding: 4mm 0 8mm;
+    color: #000;
+    font: 600 15px/1.4 'Courier New', monospace;
+    text-align: left;
+  }
+  .totem-ticket > b { display: block; text-align: center; font-size: 17px; }
+  .totem-ticket p { margin: 4px 0; }
+  .totem-ticket-senha { text-align: center; font-size: 44px; font-weight: 700; }
+  .totem-ticket-tipo { text-align: center; font-size: 20px; font-weight: 700; }
+  .totem-ticket hr { border: 0; border-top: 2px dashed #000; }
+  .totem-ticket ul { list-style: none; margin: 0; padding: 0; }
+  .totem-ticket li { display: flex; justify-content: space-between; gap: 8px; }
+  .totem-ticket-total { display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; }
+  .totem-ticket-pagamento { padding: 4px; border: 2px solid #000; text-align: center; font-weight: 700; }
+}
+
+/* Cobrança no pinpad */
+.totem-cobrando { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 48px; text-align: center; background: rgb(255 255 255 / .97); }
+.totem-cobrando h1 { font: 800 48px/1.15 var(--titulo); }
+.totem-cobrando p { font-size: 26px; }
+.totem-carregando { width: 72px; height: 72px; border: 8px solid var(--massa); border-top-color: var(--selo); border-radius: 50%; animation: totem-gira 1s linear infinite; }
+@keyframes totem-gira { to { transform: rotate(360deg); } }
+.totem-pendencia { list-style: none; margin: 0; padding: 0; font-size: 26px; font-weight: 700; }
+.totem-fim h1 { font: 800 56px/1.1 var(--titulo); }
+.totem-aviso-ok { background: var(--ok); color: var(--papel); }
+@media print {
+  .totem-ticket-via { margin: 0; font: 600 12px/1.3 'Courier New', monospace; white-space: pre-wrap; }
+}
+.totem-dica-pinpad { padding: 16px 24px; border-radius: 16px; background: var(--massa); font-weight: 700; }

@@ -29,7 +29,7 @@ function avisar() {
 }
 
 function instrucao(p) {
-  if (p.status === 'recusado') return `A loja não conseguiu atender: ${p.motivo_recusa}. Nada foi cobrado.`
+  if (p.status === 'recusado') return `A loja não conseguiu atender: ${p.motivo_recusa}. Se você já pagou, fale com a loja para receber de volta.`
   if (p.status === 'cancelado') return `Pedido cancelado: ${p.motivo_recusa}. Qualquer dúvida, chame a loja no WhatsApp.`
   if (p.tipo === 'encomenda') {
     const entrega = temEntrega(p)

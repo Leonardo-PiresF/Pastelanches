@@ -12,3 +12,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea
+
+# Totem: chave da Stone e configuração ficam só no aparelho
+totem/agente-tef/config.json

@@ -105,7 +105,7 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
       <header>
         <span className="senha-mini">{senhaDe(p)}</span>
         <div className="cartao-pedido-titulo">
-          <b>{tituloPedido(p)} · {p.cliente.nome}</b>
+          <b>{tituloPedido(p)}{p.cliente.nome !== 'Totem' && ` · ${p.cliente.nome}`}</b>
           <small>
             {p.retirada_em ? `${p.entrega ? 'Entrega' : 'Retirada'} ${quando(p.retirada_em)}` : `Pedido às ${horaDe(p.criado_em)}`} · {p.codigo}
           </small>
@@ -136,9 +136,15 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
         </p>
       )}
       {!cozinha && pagamento && (
-        <p className="cartao-pedido-pagamento">
-          Pagamento: <b>{pagamento}</b>{p.entrega?.troco && `, troco para ${p.entrega.troco}`}
-        </p>
+        <div className="cartao-pedido-pagamento">
+          <span>
+            Pagamento: <b>{pagamento}</b>{p.entrega?.troco && `, troco para ${p.entrega.troco}`}
+            {p.pagamento_detalhe?.via === 'tef' && <small> · {p.pagamento_detalhe.tipo === 'debito' ? 'débito' : 'crédito'} {p.pagamento_detalhe.bandeira} · NSU {p.pagamento_detalhe.nsu}</small>}
+          </span>
+          {p.pago
+            ? <span className="selo-pago">Pago</span>
+            : !encerrado && <button type="button" className="botao-texto" disabled={ocupado} onClick={() => mudar({ pago: true })}>Marcar como pago</button>}
+        </div>
       )}
       {p.observacoes && <p className="cartao-pedido-obs">Obs.: {p.observacoes}</p>}
       {p.motivo_recusa && <p className="cartao-pedido-obs">{rotuloStatus(p)}: {p.motivo_recusa}</p>}
@@ -152,6 +158,7 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
 
       {encerrando ? (
         <div className="cartao-pedido-recusa">
+          {p.pago && <p className="erro-campo">Este pedido já foi pago. {encerrando === 'recusado' ? 'Recusar' : 'Cancelar'} aqui não devolve o dinheiro: faça o estorno {p.pagamento_detalhe ? 'na Stone' : 'para o cliente'}.</p>}
           <label>
             {encerrando === 'recusado' ? 'Motivo da recusa' : 'Motivo do cancelamento'}
             <select value={motivo} onChange={(e) => setMotivo(e.target.value)}>

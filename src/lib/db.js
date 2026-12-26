@@ -9,6 +9,7 @@ import { ENCERRADOS, PAGAMENTOS, valePedido } from './config.js'
 export const modoDemo = !temSupabase
 
 const CHAVE = 'pastelanches:demo-v6'
+const CHAVE_TOTEM_DEMO = 'demo'
 const EVENTO = 'pastelanches:mudou'
 
 function lerDemo() {
@@ -155,8 +156,16 @@ export async function enviarFoto(arquivo, { maior } = {}) {
 // ---------------------------------------------------------------
 function criarPedidoDemo(p) {
   const dados = lerDemo()
+  const totem = p.origem === 'totem' && ['mesa', 'retirada'].includes(p.tipo) && p.chave_totem === CHAVE_TOTEM_DEMO
+  if (p.origem === 'totem' && !totem) throw new Error('totem não autorizado. Chame um atendente')
+  const pago = p.pago === true
+  if (pago) {
+    if (!totem) throw new Error('totem não autorizado a registrar pagamento')
+    const repetido = dados.pedidos.find((x) => x.pagamento_detalhe?.nsu === p.pagamento_detalhe.nsu)
+    if (repetido) return { codigo: repetido.codigo, senha: repetido.senha }
+  }
   if (!p.cliente?.nome?.trim()) throw new Error('informe o nome')
-  if (String(p.cliente.telefone || '').replace(/\D/g, '').length < 10) throw new Error('informe um WhatsApp válido')
+  if (!totem && String(p.cliente.telefone || '').replace(/\D/g, '').length < 10) throw new Error('informe um WhatsApp válido')
   const pagamento = p.pagamento ?? p.entrega?.pagamento
   if (!PAGAMENTOS.includes(pagamento)) throw new Error('escolha a forma de pagamento')
   if (p.tipo !== 'encomenda' && !dados.loja.cozinha_aberta) throw new Error('a cozinha está fechada agora')
@@ -193,6 +202,9 @@ function criarPedidoDemo(p) {
     retirada_em: p.tipo === 'encomenda' ? p.retirada_em : null,
     observacoes: p.observacoes || null,
     pagamento,
+    origem: totem ? 'totem' : 'site',
+    pago,
+    pagamento_detalhe: pago ? p.pagamento_detalhe : null,
     motivo_recusa: null,
     criado_em: new Date().toISOString()
   }
@@ -205,6 +217,22 @@ export async function criarPedido(payload) {
   const { data, error } = await supabase.rpc('criar_pedido', { p: payload })
   falhou(error)
   return data[0]
+}
+
+// Chave que libera o totem. O gerente lê no painel; o totem só pergunta se a dele vale.
+export async function chaveTotem() {
+  if (modoDemo) return CHAVE_TOTEM_DEMO
+  const { data, error } = await supabase.from('totem_acesso').select('chave').single()
+  falhou(error)
+  return data.chave
+}
+
+export async function totemAutorizado(chave) {
+  if (!chave) return false
+  if (modoDemo) return chave === CHAVE_TOTEM_DEMO
+  const { data, error } = await supabase.rpc('totem_autorizado', { p_chave: chave })
+  falhou(error)
+  return data === true
 }
 
 export async function statusPedido(codigo) {
