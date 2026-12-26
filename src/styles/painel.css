@@ -133,11 +133,13 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 @media (min-width: 1200px) {
   .fila.fila-encomendas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-/* Um dia de cada vez: botões com a data no topo da aba */
-.encomendas-datas { display: flex; flex-wrap: wrap; gap: 8px; }
-.encomendas-datas button { display: flex; flex-direction: column; gap: 2px; min-width: 132px; padding: 8px 14px; text-align: left; line-height: 1.3; border: 1px solid var(--filete); border-radius: var(--r-botao); background: var(--superficie); }
-.encomendas-datas small { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--texto-2); }
-.encomendas-datas em { padding: 1px 7px; border-radius: 8px; background: var(--selo); color: var(--papel); font-size: 12px; font-style: normal; font-weight: 700; }
+/* Primeiro as datas, em blocos grandes; o clique mostra as encomendas daquele dia */
+.encomendas-datas { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.encomendas-datas button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; text-align: left; line-height: 1.2; border: 1px solid var(--filete); border-radius: var(--r-foto); background: var(--superficie); }
+.encomendas-datas span { font-weight: 700; }
+.encomendas-datas b { font: 800 var(--t-25) var(--titulo); }
+.encomendas-datas small { font-size: 14px; color: var(--texto-2); }
+.encomendas-datas em { padding: 2px 9px; border-radius: 8px; background: var(--selo); color: var(--papel); font-size: 13px; font-style: normal; font-weight: 700; }
 .encomendas-datas button[aria-pressed='true'] { border-color: var(--fritura); background: var(--fritura); color: var(--papel); }
 .encomendas-datas button[aria-pressed='true'] small { color: var(--papel); }
 /* Coluna estreita: o selo de status desce de linha em vez de cobrir o nome */
