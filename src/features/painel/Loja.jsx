@@ -113,7 +113,7 @@ function Totem({ loja }) {
   return (
     <section className="painel-bloco" aria-label="Totem">
       <h2>Totem de autoatendimento</h2>
-      <p className="dica">Endereço do totem: <b className="link-totem">{chave ? link : 'carregando…'}</b> Use só no aparelho: sem o link completo, o totem não abre. Pedidos do totem chegam como "Totem · Comer aqui" ou "Totem · Para levar".</p>
+      <p className="dica">Endereço do totem: <b className="link-totem">{chave ? link : 'carregando…'}</b> Use só no aparelho: sem o link completo, o totem não abre. Pedidos do totem chegam como "Totem · Comer aqui" ou "Totem · Para levar", mesmo com o site em "Só encomendas". Para não usar no dia, é só deixar o aparelho desligado.</p>
       <fieldset>
         <legend>Cartão no totem</legend>
         <div className="seletor seletor-largo" role="group" aria-label="Cartão no totem">

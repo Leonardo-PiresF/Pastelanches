@@ -168,7 +168,7 @@ function criarPedidoDemo(p) {
   if (!totem && String(p.cliente.telefone || '').replace(/\D/g, '').length < 10) throw new Error('informe um WhatsApp válido')
   const pagamento = p.pagamento ?? p.entrega?.pagamento
   if (!PAGAMENTOS.includes(pagamento)) throw new Error('escolha a forma de pagamento')
-  if (p.tipo !== 'encomenda' && !dados.loja.cozinha_aberta) throw new Error('a cozinha está fechada agora')
+  if (!totem && p.tipo !== 'encomenda' && !dados.loja.cozinha_aberta) throw new Error('a cozinha está fechada agora')
 
   const itens = recalcularItens(p.itens, p.tipo, dados)
   let taxa = 0

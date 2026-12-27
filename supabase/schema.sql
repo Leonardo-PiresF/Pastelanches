@@ -216,7 +216,8 @@ begin
   if coalesce(p->>'pagamento', p->'entrega'->>'pagamento', '') not in ('Pix', 'Dinheiro', 'Cartão') then
     raise exception 'escolha a forma de pagamento';
   end if;
-  if v_tipo <> 'encomenda' and not (select cozinha_aberta from loja where id = 1) then
+  -- "Só encomendas" fecha o site, não o totem: se ele está ligado na loja, aceita pedido.
+  if not v_totem and v_tipo <> 'encomenda' and not (select cozinha_aberta from loja where id = 1) then
     raise exception 'a cozinha está fechada agora';
   end if;
 

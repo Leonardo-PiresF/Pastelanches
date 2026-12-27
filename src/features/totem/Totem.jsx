@@ -153,7 +153,6 @@ export default function Totem({ chave }) {
   if (carregando) return <Carregando texto="Abrindo o cardápio…" />
   if (!dados) return <Erro texto={erro} aoTentar={recarregar} />
 
-  const aberto = dados.loja.cozinha_aberta
   const tef = configTotem(dados.loja)
   const pagamentos = opcoesPagamento(tef.modo !== 'desligado' && pinpadOk)
   const ativa = categoria ?? (vitrine.combos.length ? 'combos' : vitrine.categorias[0]?.id)
@@ -205,10 +204,9 @@ export default function Totem({ chave }) {
     }
   }
 
-  // Antes de cobrar: item em falta, cozinha fechada ou preço que mudou aparecem agora, não depois.
+  // Antes de cobrar: item em falta ou preço que mudou aparece agora, não depois.
   async function conferirPedido() {
     const atual = await carregarCatalogo()
-    if (!atual.loja.cozinha_aberta) throw new Error('a cozinha fechou agora. Nada foi cobrado.')
     const { total } = somar(recalcularItens(carrinho.itens, como, atual))
     if (Math.abs(total - carrinho.total) > 0.001) {
       throw new Error('o preço de um item mudou. Cancele e monte o pedido de novo. Nada foi cobrado.')
@@ -278,16 +276,6 @@ export default function Totem({ chave }) {
         </ul>
         <p>{pendencia.hora.toLocaleTimeString('pt-BR', { timeStyle: 'short' })} · {ROTULO_CARTAO[pendencia.tipo]} · NSU {pendencia.nsu}</p>
         <button type="button" className="totem-botao-secundario" onClick={() => { setPendencia(null); recomecar() }}>Atendente: já resolvi</button>
-      </main>
-    )
-  }
-
-  if (!aberto && etapa !== 'fim' && !cobrando && !problema) {
-    return (
-      <main className="totem totem-inicio">
-        <img className="totem-logo" src={arquivo('/logo.webp')} alt={LOJA.nome} />
-        <h1>Autoatendimento fechado agora</h1>
-        <p>Faça seu pedido no balcão.</p>
       </main>
     )
   }
