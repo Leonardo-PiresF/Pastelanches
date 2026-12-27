@@ -51,7 +51,7 @@ function Grupo({ titulo, nome, opcoes, valor, aoEscolher, obrigatorio, descricoe
   )
 }
 
-function Conteudo({ alvo, aoAdicionar, aoFechar }) {
+function Conteudo({ alvo, aoAdicionar, aoFechar, Teclado }) {
   const { produto, promocao } = alvo
   const base = produto ?? promocao
   const nome = base.nome ?? base.titulo
@@ -60,6 +60,7 @@ function Conteudo({ alvo, aoAdicionar, aoFechar }) {
   const [sabor, setSabor] = useState(multipla ? [] : null)
   const [obs, setObs] = useState('')
   const [qtd, setQtd] = useState(1)
+  const [digitando, setDigitando] = useState(false)
   const [aviso, setAviso] = useState('')
   const botao = useRef(null)
 
@@ -107,10 +108,18 @@ function Conteudo({ alvo, aoAdicionar, aoFechar }) {
         />
       )}
 
-      <label className="campo-obs">
-        <span>Alguma observação?</span>
-        <textarea rows="2" maxLength={200} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: sem cebola, bem passado" />
-      </label>
+      {/* No totem não há teclado físico: a observação usa o teclado da própria tela. */}
+      {Teclado ? (
+        <div className="campo-obs">
+          <button type="button" className="campo-toque" onClick={() => setDigitando(true)}>{obs || 'Alguma observação? Ex.: sem cebola'}</button>
+          {digitando && <Teclado valor={obs} aoMudar={setObs} maximo={200} aoFechar={() => setDigitando(false)} />}
+        </div>
+      ) : (
+        <label className="campo-obs">
+          <span>Alguma observação?</span>
+          <textarea rows="2" maxLength={200} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: sem cebola, bem passado" />
+        </label>
+      )}
 
       <div className="item-folha-acoes">
         {aviso && <p className="erro-campo" role="alert">{aviso}</p>}
@@ -126,11 +135,11 @@ function Conteudo({ alvo, aoAdicionar, aoFechar }) {
   )
 }
 
-export default function ItemFolha({ alvo, aoFechar, aoAdicionar }) {
+export default function ItemFolha({ alvo, aoFechar, aoAdicionar, Teclado = null }) {
   const base = alvo?.produto ?? alvo?.promocao
   return (
     <Folha aberta={Boolean(alvo)} aoFechar={aoFechar} titulo={base?.nome ?? base?.titulo ?? ''} comTopo={false} classe="folha-item">
-      {alvo && <Conteudo key={base.id} alvo={alvo} aoAdicionar={aoAdicionar} aoFechar={aoFechar} />}
+      {alvo && <Conteudo key={base.id} alvo={alvo} aoAdicionar={aoAdicionar} aoFechar={aoFechar} Teclado={Teclado} />}
     </Folha>
   )
 }
