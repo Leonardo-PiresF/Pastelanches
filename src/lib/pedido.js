@@ -64,8 +64,10 @@ export const aVenda = (produtos) => produtos
     : p))
   .filter((p) => !p.sabores || p.sabores.opcoes.length > 0)
 
+// Procura o nome inteiro do sabor: alguns têm vírgula, como "Mista (calabresa, presunto e frango)".
+const entreVirgulas = (texto) => `, ${String(texto ?? '').replace(/\s*[,/]\s*/g, ', ')}, `
 const temSaborEmFalta = (produto, detalhe) =>
-  String(detalhe ?? '').split(/\s*[,/]\s*/).some((s) => produto.sabores?.em_falta?.includes(s))
+  Boolean(produto.sabores?.em_falta?.some((s) => entreVirgulas(detalhe).includes(entreVirgulas(s))))
 
 // Salgado de festa que o totem vende na hora. Os de forno continuam só por encomenda.
 export const festaNaHora = (produto, categorias) =>

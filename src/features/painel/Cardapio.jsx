@@ -2,7 +2,7 @@ import { useState } from 'react'
 import CampoPreco from './CampoPreco.jsx'
 import CampoFoto from './CampoFoto.jsx'
 import { TIPOS_PREPARO, categoriasDe } from '../../lib/config.js'
-import { criarProduto, removerProduto, salvarLoja, salvarProduto } from '../../lib/db.js'
+import { criarProduto, removerProduto, salvarLoja, salvarProduto, salvarSaborEmFalta } from '../../lib/db.js'
 
 const normalizar = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const numero = (v) => Number(String(v).replace(/\s|R\$/g, '').replace(',', '.'))
@@ -177,17 +177,13 @@ function Categorias({ catalogo, loja, produtos, aoFechar }) {
 // Item existente
 // ---------------------------------------------------------------
 // Tira do cardápio só o sabor que acabou (o suco de caju, por exemplo) e deixa o item à venda.
-function SaboresEmFalta({ sabores, aoSalvar }) {
+function SaboresEmFalta({ sabores, aoMarcar }) {
   const emFalta = sabores.em_falta ?? []
-  const alternar = (s) => aoSalvar({
-    ...sabores,
-    em_falta: emFalta.includes(s) ? emFalta.filter((x) => x !== s) : [...emFalta, s]
-  }).catch(() => {}) // o aviso do erro já aparece no topo da tela
   return (
     <div className="sabores-em-falta">
       <p className="dica">Toque no que acabou. Some do site e do totem até você tocar de novo.</p>
       {sabores.opcoes.map((s) => (
-        <button key={s} type="button" aria-pressed={emFalta.includes(s)} onClick={() => alternar(s)}>
+        <button key={s} type="button" aria-pressed={emFalta.includes(s)} onClick={() => aoMarcar(s, !emFalta.includes(s))}>
           {s}{emFalta.includes(s) && ' · em falta'}
         </button>
       ))}
@@ -266,7 +262,7 @@ function LinhaProduto({ produto: p, categorias, aoErro }) {
         )}
       </div>
 
-      {verSabores && <SaboresEmFalta sabores={p.sabores} aoSalvar={(sabores) => salvar({ sabores })} />}
+      {verSabores && <SaboresEmFalta sabores={p.sabores} aoMarcar={(sabor, falta) => salvarSaborEmFalta(p.id, sabor, falta).catch((e) => aoErro(e.message))} />}
     </li>
   )
 }

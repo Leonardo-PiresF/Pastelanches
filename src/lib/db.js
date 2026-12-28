@@ -87,6 +87,26 @@ export async function salvarProduto(id, campos) {
   return gravar('produtos', (d) => trocarNaLista(d.produtos, 'id', id, campos), () => supabase.from('produtos').update(campos).eq('id', id))
 }
 
+const marcarSabor = (sabores, sabor, falta) => {
+  const outros = (sabores.em_falta ?? []).filter((s) => s !== sabor)
+  return { ...sabores, em_falta: falta ? [...outros, sabor] : outros }
+}
+
+// Um toque de cada vez, sempre em cima do que está gravado: marcar dois sabores seguidos não perde o primeiro.
+let filaSabores = Promise.resolve()
+export function salvarSaborEmFalta(id, sabor, falta) {
+  const vez = filaSabores.then(() => gravar(
+    'produtos',
+    (d) => trocarNaLista(d.produtos, 'id', id, { sabores: marcarSabor(d.produtos.find((p) => p.id === id).sabores, sabor, falta) }),
+    async () => {
+      const { data, error } = await supabase.from('produtos').select('sabores').eq('id', id).single()
+      return error ? { error } : supabase.from('produtos').update({ sabores: marcarSabor(data.sabores, sabor, falta) }).eq('id', id)
+    }
+  ))
+  filaSabores = vez.catch(() => {})
+  return vez
+}
+
 export async function criarProduto(produto) {
   return gravar('produtos', (d) => d.produtos.push(produto), () => supabase.from('produtos').insert(produto))
 }

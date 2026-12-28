@@ -239,8 +239,10 @@ begin
       if (v_tipo = 'encomenda') <> (v_prod.catalogo = 'festa') and not (v_totem and v_prod.catalogo = 'festa') then
         raise exception 'item fora do cardápio deste pedido';
       end if;
+      -- Procura o nome inteiro do sabor: alguns têm vírgula, como "Mista (calabresa, presunto e frango)".
       if exists (select 1 from jsonb_array_elements_text(coalesce(v_prod.sabores->'em_falta', '[]'::jsonb)) s
-                 where s = any(regexp_split_to_array(coalesce(v_item->>'detalhe', ''), '\s*[,/]\s*'))) then
+                 where position(', ' || regexp_replace(s, '\s*[,/]\s*', ', ', 'g') || ', '
+                   in ', ' || regexp_replace(coalesce(v_item->>'detalhe', ''), '\s*[,/]\s*', ', ', 'g') || ', ') > 0) then
         raise exception 'em falta hoje: % (%)', v_item->>'nome', v_item->>'detalhe';
       end if;
       if v_prod.tamanhos is not null then
