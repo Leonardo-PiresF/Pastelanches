@@ -13,7 +13,7 @@ create table if not exists produtos (
   descricao text,
   preco numeric(8,2),
   tamanhos jsonb,              -- [{ "nome": "Grande", "preco": 60 }]
-  sabores jsonb,               -- { "rotulo": "Sabor", "opcoes": [...], "descricoes": {...} }
+  sabores jsonb,               -- { "rotulo": "Sabor", "opcoes": [...], "descricoes": {...}, "em_falta": [...] }
   unidade text,                -- "25 un"
   foto text,
   destaque boolean not null default false,
@@ -235,8 +235,13 @@ begin
     else
       select * into v_prod from produtos where id = v_item->>'produto_id' and disponivel;
       if not found then raise exception 'item indisponível: %', v_item->>'nome'; end if;
-      if (v_tipo = 'encomenda') <> (v_prod.catalogo = 'festa') then
+      -- Salgado de festa é de encomenda; no totem também sai na hora, menos os de forno (conferido abaixo).
+      if (v_tipo = 'encomenda') <> (v_prod.catalogo = 'festa') and not (v_totem and v_prod.catalogo = 'festa') then
         raise exception 'item fora do cardápio deste pedido';
+      end if;
+      if exists (select 1 from jsonb_array_elements_text(coalesce(v_prod.sabores->'em_falta', '[]'::jsonb)) s
+                 where s = any(regexp_split_to_array(coalesce(v_item->>'detalhe', ''), '\s*[,/]\s*'))) then
+        raise exception 'em falta hoje: % (%)', v_item->>'nome', v_item->>'detalhe';
       end if;
       if v_prod.tamanhos is not null then
         select (t->>'preco')::numeric into v_preco
@@ -251,7 +256,10 @@ begin
       select c->>'preparo' into v_preparo
         from jsonb_array_elements(coalesce((select categorias from loja where id = 1), categorias_padrao())->v_prod.catalogo) c
         where c->>'id' = v_prod.categoria;
-      if v_prod.catalogo = 'festa' and v_preparo = 'assado' then v_forno := true; end if;
+      if v_prod.catalogo = 'festa' and v_preparo = 'assado' then
+        if v_totem then raise exception 'salgado de forno só por encomenda'; end if;
+        v_forno := true;
+      end if;
     end if;
 
     v_subtotal := v_subtotal + v_preco * v_qtd;

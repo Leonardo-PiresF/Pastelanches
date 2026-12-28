@@ -170,7 +170,7 @@ function criarPedidoDemo(p) {
   if (!PAGAMENTOS.includes(pagamento)) throw new Error('escolha a forma de pagamento')
   if (!totem && p.tipo !== 'encomenda' && !dados.loja.cozinha_aberta) throw new Error('a cozinha está fechada agora')
 
-  const itens = recalcularItens(p.itens, p.tipo, dados)
+  const itens = recalcularItens(p.itens, { tipo: p.tipo, totem }, dados)
   let taxa = 0
   const comEntrega = p.tipo === 'delivery' || (p.tipo === 'encomenda' && Boolean(p.entrega))
   if (comEntrega) {

@@ -56,6 +56,21 @@ export function comPromocao(produto, promosHoje) {
   }
 }
 
+// O que dá para pedir agora: item com "Tem hoje" marcado e só os sabores que não estão em falta.
+export const aVenda = (produtos) => produtos
+  .filter((p) => p.disponivel)
+  .map((p) => (p.sabores?.em_falta?.length
+    ? { ...p, sabores: { ...p.sabores, opcoes: p.sabores.opcoes.filter((s) => !p.sabores.em_falta.includes(s)) } }
+    : p))
+  .filter((p) => !p.sabores || p.sabores.opcoes.length > 0)
+
+const temSaborEmFalta = (produto, detalhe) =>
+  String(detalhe ?? '').split(/\s*[,/]\s*/).some((s) => produto.sabores?.em_falta?.includes(s))
+
+// Salgado de festa que o totem vende na hora. Os de forno continuam só por encomenda.
+export const festaNaHora = (produto, categorias) =>
+  produto.catalogo === 'festa' && categoriaDe(categorias, produto)?.preparo !== 'assado'
+
 export const precoDe = (produto, tamanho) =>
   produto.tamanhos ? produto.tamanhos.find((t) => t.nome === tamanho)?.preco ?? null : produto.preco
 
@@ -76,7 +91,7 @@ export function somar(itens, taxa = 0) {
   return { subtotal, taxa, total: subtotal + taxa }
 }
 
-export function recalcularItens(entrada, tipo, { produtos, promocoes, loja }, agora) {
+export function recalcularItens(entrada, { tipo, totem = false }, { produtos, promocoes, loja }, agora) {
   const promosHoje = promocoesDeHoje(promocoes, agora)
   return entrada.map((item) => {
     const qtd = Math.max(1, Math.min(99, Number(item.qtd) || 1))
@@ -90,7 +105,9 @@ export function recalcularItens(entrada, tipo, { produtos, promocoes, loja }, ag
     } else {
       const produto = produtos.find((p) => p.id === item.produto_id && p.disponivel)
       if (!produto) throw new Error(`item indisponível: ${item.nome}`)
-      if ((tipo === 'encomenda') !== (produto.catalogo === 'festa')) throw new Error('item fora do cardápio deste pedido')
+      const doPedido = (tipo === 'encomenda') === (produto.catalogo === 'festa')
+      if (!doPedido && !(totem && festaNaHora(produto, categoriasDe(loja)))) throw new Error('item fora do cardápio deste pedido')
+      if (temSaborEmFalta(produto, item.detalhe)) throw new Error(`em falta hoje: ${item.nome} (${item.detalhe})`)
       preco = precoDe(produto, item.tamanho)
       if (preco === null) throw new Error('tamanho inválido')
       preco = comDesconto(produto, preco, promosHoje)

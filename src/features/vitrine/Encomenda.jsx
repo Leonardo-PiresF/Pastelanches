@@ -10,7 +10,7 @@ import { PAGAMENTOS, arquivo, categoriasDe } from '../../lib/config.js'
 import { brl, mascaraTelefone, somenteDigitos } from '../../lib/formato.js'
 import { montarDias } from '../../lib/agenda.js'
 import { criarPedido, horariosOcupados } from '../../lib/db.js'
-import { comPromocao, promocoesDeHoje } from '../../lib/pedido.js'
+import { aVenda, comPromocao, promocoesDeHoje } from '../../lib/pedido.js'
 import { diaDe, rotuloDia, somarDias } from '../../lib/tempo.js'
 import { Abas } from './Cardapio.jsx'
 import { itemDeProduto, paraEnvio } from './item.js'
@@ -43,7 +43,7 @@ export default function Encomenda({ categoria }) {
     if (!dados) return []
     const promos = promocoesDeHoje(dados.promocoes).filter((p) => p.tipo === 'preco')
     const nomes = Object.fromEntries(categoriasDe(dados.loja).festa.map((c) => [c.id, c]))
-    return dados.produtos.filter((p) => p.catalogo === 'festa' && p.disponivel)
+    return aVenda(dados.produtos).filter((p) => p.catalogo === 'festa')
       .map((p) => ({ ...comPromocao(p, promos), assado: nomes[p.categoria]?.preparo === 'assado' }))
   }, [dados])
 

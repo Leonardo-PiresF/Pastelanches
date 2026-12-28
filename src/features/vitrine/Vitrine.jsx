@@ -15,7 +15,7 @@ import { BANNER_PADRAO } from '../../data/cardapio.js'
 import { LOJA, arquivo, categoriasDe } from '../../lib/config.js'
 import { brl } from '../../lib/formato.js'
 import { pedidoEmAndamento } from '../../lib/meusPedidos.js'
-import { comPromocao, promocoesDeHoje, promocoesFuturas } from '../../lib/pedido.js'
+import { aVenda, comPromocao, promocoesDeHoje, promocoesFuturas } from '../../lib/pedido.js'
 import '../../styles/vitrine.css'
 
 const MODOS = [['delivery', 'Delivery', 'moto'], ['retirada', 'Retirar', 'loja'], ['mesa', 'Na mesa', 'mesa']]
@@ -43,8 +43,8 @@ export default function Vitrine() {
     const hoje = promocoesDeHoje(dados.promocoes)
     const categorias = categoriasDe(dados.loja)
     const nomes = Object.fromEntries([...categorias.cardapio, ...categorias.festa].map((c) => [c.id, c.nome]))
-    const deHoje = (catalogo) => dados.produtos
-      .filter((p) => p.catalogo === catalogo && p.disponivel)
+    const deHoje = (catalogo) => aVenda(dados.produtos)
+      .filter((p) => p.catalogo === catalogo)
       .map((p) => ({ ...comPromocao(p, hoje.filter((x) => x.tipo === 'preco')), categoriaNome: nomes[p.categoria] }))
     const produtos = deHoje('cardapio')
     const festa = deHoje('festa')

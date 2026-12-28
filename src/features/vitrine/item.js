@@ -1,9 +1,11 @@
 // Monta a linha do carrinho com o que o banco precisa para recalcular o preço.
 export function itemDeProduto(produto, { tamanho = null, sabor = null, obs = '', qtd = 1, preco }) {
-  const detalhe = [tamanho, sabor].filter(Boolean).join(', ')
+  // A embalagem ("25 un") vai no pedido: sem ela, a cozinha pode ler "1x" como uma unidade.
+  const detalhe = [tamanho, sabor, produto.unidade].filter(Boolean).join(', ')
   return {
     chave: [produto.id, tamanho, sabor, obs].join('|'),
     produto_id: produto.id,
+    categoria: produto.categoria,
     tamanho,
     nome: produto.numero ? `${String(produto.numero).padStart(2, '0')} ${produto.nome}` : produto.nome,
     detalhe: detalhe || null,

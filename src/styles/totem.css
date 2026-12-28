@@ -51,6 +51,7 @@
 .totem-lista { overflow-y: auto; padding: 20px 20px 32px; }
 .totem-lista > header { margin-bottom: 18px; }
 .totem-lista h1 { font: 800 34px/1.15 var(--titulo); }
+.totem-lista h1 small { display: block; margin-top: 6px; font: 500 20px/1.3 var(--texto); color: var(--texto-2); }
 .totem-lista > header.com-foto { position: relative; height: 190px; border-radius: 20px; overflow: hidden; background: var(--fritura); display: flex; align-items: flex-end; }
 .totem-lista > header.com-foto .foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; }
 .totem-lista > header.com-foto::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .72), rgb(0 0 0 / 0) 75%); }

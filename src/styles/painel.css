@@ -259,6 +259,14 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 .menu-motoboy-lista button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-weight: 600; }
 .menu-motoboy-lista button:hover { background: var(--massa); }
 
+/* Sabor em falta */
+.botao-sabores { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+.botao-sabores b { margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: var(--selo); color: var(--papel); font-size: 13px; }
+.sabores-em-falta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: var(--r-botao); background: var(--massa); }
+.sabores-em-falta .dica { flex-basis: 100%; margin: 0; }
+.sabores-em-falta button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--filete); border-radius: var(--r-botao); background: var(--papel); font-size: 15px; font-weight: 600; }
+.sabores-em-falta button[aria-pressed='true'] { border-color: var(--selo); background: var(--selo-claro); color: var(--selo-escuro); }
+
 /* Foto enviada pelo painel */
 .campo-foto { display: flex; align-items: center; gap: 10px; }
 .campo-foto-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

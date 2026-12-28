@@ -106,6 +106,9 @@ export const TIPOS_PREPARO = {
   individual: { nome: 'Salgado individual', classe: 'individual' }
 }
 
+// Nestas categorias o nome do item não diz o que ele é ("Queijo", "Misto"), então o pedido leva o tipo na frente.
+export const TIPO_DO_ITEM = { pasteis: 'Pastel', especiais: 'Pastel', sanduiches: 'Sanduíche' }
+
 export const categoriasDe = (loja) => loja?.categorias ?? CATEGORIAS
 export const categoriaDe = (categorias, produto) => categorias[produto.catalogo]?.find((c) => c.id === produto.categoria)
 

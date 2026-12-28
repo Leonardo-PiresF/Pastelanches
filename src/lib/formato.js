@@ -1,4 +1,4 @@
-import { LOJA, pagamentoDe, preparoDe, temEntrega } from './config.js'
+import { LOJA, TIPO_DO_ITEM, pagamentoDe, preparoDe, temEntrega } from './config.js'
 import { diaDe, horaDe, rotuloDia } from './tempo.js'
 
 export const brl = (v) =>
@@ -33,7 +33,15 @@ export const tituloPedido = (p) =>
 // Senha sempre com 3 dígitos: 5 vira 005. Pedido ainda sem senha ("-", no plano B do WhatsApp) fica como está.
 export const senhaDe = (p) => (/^\d+$/.test(String(p.senha)) ? String(p.senha).padStart(3, '0') : String(p.senha))
 
-export const nomeItem = (it) => (it.detalhe ? `${it.nome} (${it.detalhe})` : it.nome)
+const semAcento = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// "Queijo" vira "Sanduíche Queijo" e "04 Misto" vira "Pastel 04 Misto". Nome que já diz o tipo fica como está.
+export function nomeComTipo({ nome, categoria }) {
+  const tipo = TIPO_DO_ITEM[categoria]
+  return !tipo || semAcento(nome).includes(semAcento(tipo)) ? nome : `${tipo} ${nome}`
+}
+
+export const nomeItem = (it) => (it.detalhe ? `${nomeComTipo(it)} (${it.detalhe})` : nomeComTipo(it))
 
 const LARGURA = 32
 

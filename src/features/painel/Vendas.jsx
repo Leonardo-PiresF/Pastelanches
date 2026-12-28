@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Carregando, Erro } from '../../components/Estado.jsx'
-import { TIPO, brl } from '../../lib/formato.js'
-import { pagamentoDe, valePedido } from '../../lib/config.js'
+import { TIPO, brl, nomeComTipo } from '../../lib/formato.js'
+import { pagamentoDe, preparoDe, valePedido } from '../../lib/config.js'
 import { listarVendas } from '../../lib/db.js'
 import { diaDe, horaDe, rotuloDia, somarDias } from '../../lib/tempo.js'
 
@@ -56,7 +56,8 @@ function resumir(pedidos) {
   }, {})
   const itens = {}
   validos.forEach((p) => p.itens.forEach((it) => {
-    const nome = it.nome.replace(/^\d+\s/, '')
+    const base = nomeComTipo({ ...it, nome: it.nome.replace(/^\d+\s/, '') })
+    const nome = preparoDe(it)?.classe === 'congelado' ? `${base} (congelado)` : base
     itens[nome] ??= { qtd: 0, valor: 0 }
     itens[nome].qtd += it.qtd
     itens[nome].valor += it.preco * it.qtd

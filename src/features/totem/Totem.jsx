@@ -9,9 +9,9 @@ import ItemFolha from '../vitrine/ItemFolha.jsx'
 import { itemDePromocao, itemDeProduto, paraEnvio } from '../vitrine/item.js'
 import { useCatalogo } from '../../hooks/useCatalogo.js'
 import { useCarrinho } from '../../hooks/useCarrinho.js'
-import { LOJA, arquivo, categoriasDe } from '../../lib/config.js'
+import { LOJA, arquivo, categoriasDe, preparoDe } from '../../lib/config.js'
 import { brl, nomeItem, senhaDe } from '../../lib/formato.js'
-import { comPromocao, promocoesDeHoje, recalcularItens, somar } from '../../lib/pedido.js'
+import { aVenda, comPromocao, festaNaHora, promocoesDeHoje, recalcularItens, somar } from '../../lib/pedido.js'
 import { carregarCatalogo, criarPedido, totemAutorizado } from '../../lib/db.js'
 import { codigoPix } from '../../lib/pix.js'
 import { abortarTef, cancelarTef, configTotem, pagarTef, statusTef } from '../../lib/tef.js'
@@ -25,6 +25,7 @@ const OCIOSO_MS = 90_000
 const AVISO_MS = 15_000 // pergunta "ainda está aí?" antes de zerar
 const FIM_MS = 25_000
 
+const FESTA = { id: 'festa-na-hora', nome: 'Salgados de festa', aviso: 'Cada porção vem com 25 unidades do mesmo sabor.' }
 const COMO = [['mesa', 'Comer aqui', 'talheres'], ['retirada', 'Para levar', 'sacola']]
 // Com o cartão no totem ligado, crédito e débito são cobrados no pinpad; desligado, no caixa.
 const opcoesPagamento = (cartaoNoTotem) => [
@@ -57,7 +58,7 @@ function Ticket({ pedido }) {
       <hr />
       <ul>
         {pedido.itens.map((it) => (
-          <li key={it.chave}><span>{it.qtd}x {nomeItem(it)}</span><span>{brl(it.preco * it.qtd)}</span></li>
+          <li key={it.chave}><span>{it.qtd}x {nomeItem(it)}{preparoDe(it) && ` (${preparoDe(it).nome.toUpperCase()})`}</span><span>{brl(it.preco * it.qtd)}</span></li>
         ))}
       </ul>
       <hr />
@@ -111,12 +112,21 @@ export default function Totem({ chave }) {
   const vitrine = useMemo(() => {
     if (!dados) return null
     const hoje = promocoesDeHoje(dados.promocoes)
-    const produtos = dados.produtos
-      .filter((p) => p.catalogo === 'cardapio' && p.disponivel)
-      .map((p) => comPromocao(p, hoje.filter((x) => x.tipo === 'preco')))
-    const combos = hoje.filter((x) => x.tipo === 'combo')
-    const categorias = categoriasDe(dados.loja).cardapio.filter((c) => produtos.some((p) => p.categoria === c.id))
-    return { produtos, combos, categorias }
+    const todas = categoriasDe(dados.loja)
+    // Fritos, canudos e pastéis de festa ficam juntos numa aba só, depois dos salgados.
+    const produtos = aVenda(dados.produtos)
+      .filter((p) => p.catalogo === 'cardapio' || festaNaHora(p, todas))
+      .map((p) => ({
+        ...comPromocao(p, hoje.filter((x) => x.tipo === 'preco')),
+        aba: p.catalogo === 'festa' ? FESTA.id : p.categoria
+      }))
+    const abas = [...todas.cardapio]
+    abas.splice(abas.findIndex((c) => c.id === 'salgados') + 1 || abas.length, 0, FESTA)
+    return {
+      produtos,
+      combos: hoje.filter((x) => x.tipo === 'combo'),
+      categorias: abas.filter((c) => produtos.some((p) => p.aba === c.id))
+    }
   }, [dados])
 
   function recomecar() {
@@ -230,7 +240,7 @@ export default function Totem({ chave }) {
   // Antes de cobrar: item em falta ou preço que mudou aparece agora, não depois.
   async function conferirPedido() {
     const atual = await carregarCatalogo()
-    const { total } = somar(recalcularItens(carrinho.itens, como, atual))
+    const { total } = somar(recalcularItens(carrinho.itens, { tipo: como, totem: true }, atual))
     if (Math.abs(total - carrinho.total) > 0.001) {
       throw new Error('o preço de um item mudou. Cancele e monte o pedido de novo. Nada foi cobrado.')
     }

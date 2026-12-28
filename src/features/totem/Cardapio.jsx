@@ -51,10 +51,10 @@ export default function Cardapio({ vitrine, carrinho, aoEscolher }) {
   const ativa = categorias.find((c) => c.id === escolhida) ?? categorias[0]
   if (!ativa) return <p className="totem-vazio">Nenhum item disponível agora. Peça no balcão.</p>
 
-  const lista = ativa === COMBOS ? vitrine.combos : vitrine.produtos.filter((p) => p.categoria === ativa.id)
+  const lista = ativa === COMBOS ? vitrine.combos : vitrine.produtos.filter((p) => p.aba === ativa.id)
   const foto = ativa === COMBOS ? null : fotoUnica(lista)
   const quantosEm = (cat) => carrinho.itens.reduce((s, it) => s + (
-    (cat === COMBOS ? it.promocao_id : vitrine.produtos.find((p) => p.id === it.produto_id)?.categoria === cat.id) ? it.qtd : 0), 0)
+    (cat === COMBOS ? it.promocao_id : vitrine.produtos.find((p) => p.id === it.produto_id)?.aba === cat.id) ? it.qtd : 0), 0)
 
   return (
     <div className="totem-cardapio">
@@ -71,7 +71,7 @@ export default function Cardapio({ vitrine, carrinho, aoEscolher }) {
       <section key={ativa.id} className="totem-lista" aria-labelledby="totem-categoria">
         <header className={foto ? 'com-foto' : ''}>
           {foto && <Foto src={foto} alt="" />}
-          <h1 id="totem-categoria">{ativa.nome}</h1>
+          <h1 id="totem-categoria">{ativa.nome}{ativa.aviso && <small>{ativa.aviso}</small>}</h1>
         </header>
         <ul>
           {lista.map((p) => (

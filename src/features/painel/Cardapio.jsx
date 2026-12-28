@@ -176,9 +176,30 @@ function Categorias({ catalogo, loja, produtos, aoFechar }) {
 // ---------------------------------------------------------------
 // Item existente
 // ---------------------------------------------------------------
+// Tira do cardápio só o sabor que acabou (o suco de caju, por exemplo) e deixa o item à venda.
+function SaboresEmFalta({ sabores, aoSalvar }) {
+  const emFalta = sabores.em_falta ?? []
+  const alternar = (s) => aoSalvar({
+    ...sabores,
+    em_falta: emFalta.includes(s) ? emFalta.filter((x) => x !== s) : [...emFalta, s]
+  }).catch(() => {}) // o aviso do erro já aparece no topo da tela
+  return (
+    <div className="sabores-em-falta">
+      <p className="dica">Toque no que acabou. Some do site e do totem até você tocar de novo.</p>
+      {sabores.opcoes.map((s) => (
+        <button key={s} type="button" aria-pressed={emFalta.includes(s)} onClick={() => alternar(s)}>
+          {s}{emFalta.includes(s) && ' · em falta'}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function LinhaProduto({ produto: p, categorias, aoErro }) {
   const [editando, setEditando] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
+  const [verSabores, setVerSabores] = useState(false)
+  const saboresEmFalta = p.sabores?.em_falta ?? []
   const salvar = (campos) => salvarProduto(p.id, campos).catch((e) => { aoErro(e.message); throw e })
 
   return (
@@ -228,6 +249,11 @@ function LinhaProduto({ produto: p, categorias, aoErro }) {
             </label>
           </>
         )}
+        {p.sabores && (
+          <button type="button" className="botao botao-secundario botao-sabores" aria-expanded={verSabores} onClick={() => setVerSabores(!verSabores)}>
+            {p.sabores.rotulo} em falta{saboresEmFalta.length > 0 && <b>{saboresEmFalta.length}</b>}
+          </button>
+        )}
         <button type="button" className="botao-texto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar'}</button>
         {excluindo ? (
           <span className="confirmar-exclusao">
@@ -239,6 +265,8 @@ function LinhaProduto({ produto: p, categorias, aoErro }) {
           <button type="button" className="botao-texto" onClick={() => setExcluindo(true)}>Excluir</button>
         )}
       </div>
+
+      {verSabores && <SaboresEmFalta sabores={p.sabores} aoSalvar={(sabores) => salvar({ sabores })} />}
     </li>
   )
 }
@@ -253,7 +281,7 @@ export default function Cardapio({ produtos, loja }) {
   const termo = normalizar(busca.trim())
   const visiveis = produtos.filter((p) =>
     p.catalogo === catalogo && (!termo || normalizar(p.nome).includes(termo) || String(p.numero) === termo))
-  const emFalta = produtos.filter((p) => !p.disponivel).length
+  const emFalta = produtos.reduce((n, p) => n + (p.disponivel ? p.sabores?.em_falta?.length ?? 0 : 1), 0)
   const semCategoria = visiveis.filter((p) => !categorias.some((c) => c.id === p.categoria))
   const trocarCatalogo = (c) => { setCatalogo(c); setAberto(null) }
 
