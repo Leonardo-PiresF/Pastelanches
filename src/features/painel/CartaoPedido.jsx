@@ -129,10 +129,12 @@ export default function CartaoPedido({ pedido: p, aoAtualizar, cozinha = false, 
         ))}
       </ul>
 
-      {!cozinha && p.entrega && (
+      {!cozinha && (p.entrega || p.cliente.telefone) && (
         <p className="cartao-pedido-entrega">
-          <a href={linkMapa(p.entrega)} target="_blank" rel="noreferrer">{p.entrega.endereco}, {p.entrega.bairro}</a><br />
-          {p.cliente.telefone}
+          {p.cliente.telefone && <span>WhatsApp: <b>{p.cliente.telefone}</b></span>}
+          {p.entrega
+            ? <span>Entregar em: <a href={linkMapa(p.entrega)} target="_blank" rel="noreferrer">{p.entrega.endereco}, {p.entrega.bairro}</a></span>
+            : p.tipo === 'encomenda' && <span>Cliente retira na loja</span>}
         </p>
       )}
       {!cozinha && pagamento && (
