@@ -12,8 +12,8 @@ const linhas = (lista, montar) => lista.map((item) => `  (${montar(item).join(',
 
 const sql = `-- Gerado por scripts/gerar-seed.mjs. Não editar à mão.
 
-insert into produtos (id, catalogo, categoria, numero, nome, descricao, preco, tamanhos, sabores, unidade, foto, destaque, disponivel, ordem) values
-${linhas(PRODUTOS, (p) => [texto(p.id), texto(p.catalogo), texto(p.categoria), numero(p.numero), texto(p.nome), texto(p.descricao), numero(p.preco), json(p.tamanhos), json(p.sabores), texto(p.unidade), texto(p.foto), p.destaque, p.disponivel, p.ordem])}
+insert into produtos (id, catalogo, categoria, numero, nome, descricao, preco, tamanhos, sabores, unidade, foto, destaque, disponivel, na_hora, ordem) values
+${linhas(PRODUTOS, (p) => [texto(p.id), texto(p.catalogo), texto(p.categoria), numero(p.numero), texto(p.nome), texto(p.descricao), numero(p.preco), json(p.tamanhos), json(p.sabores), texto(p.unidade), texto(p.foto), p.destaque, p.disponivel, p.na_hora, p.ordem])}
 on conflict (id) do nothing;
 
 insert into promocoes (id, tipo, titulo, texto, preco, foto, sabores, alvo, regra, dias, data, avisar, ativa, ordem) values

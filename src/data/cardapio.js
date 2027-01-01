@@ -226,7 +226,8 @@ const festa = Object.entries(FESTA).flatMap(([grupo, lista]) =>
     categoria: DE_FORNO.includes(grupo) ? 'forno' : grupo,
     nome,
     preco,
-    unidade: '25 un'
+    unidade: '25 un',
+    na_hora: nome !== 'Pastel de Romeu e Julieta' // só por encomenda
   }))
 )
 
@@ -240,6 +241,7 @@ export const PRODUTOS = [...cardapio, ...festa].map((p, ordem) => ({
   foto: fotoDe(p),
   destaque: MAIS_PEDIDOS.includes(p.id),
   disponivel: true,
+  na_hora: true,
   ...p,
   ordem
 }))

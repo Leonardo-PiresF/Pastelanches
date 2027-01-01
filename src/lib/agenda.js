@@ -1,4 +1,4 @@
-import { diaDe, diaDaSemana, minutos, momento, paraHora, somarDias } from './tempo.js'
+import { SEMANA, diaDe, diaDaSemana, horaDe, minutos, momento, paraHora, somarDias } from './tempo.js'
 
 // Janela de retirada de um dia: data especial da dona vence feriado, feriado vence a semana.
 export function janelaDoDia(dia, { agenda, especiais, feriados }) {
@@ -37,4 +37,26 @@ export function montarDias({ agenda, especiais, feriados, ocupados, agora = new 
     }
     return { dia, fechado: false, horarios }
   }).filter((d) => d.fechado || d.horarios.length)
+}
+
+// Pedido normal (mesa, retirada e delivery pelo site): botão do painel ligado e, se a loja definiu
+// horário, dentro dele. O totem não passa por aqui: se está ligado na loja, recebe pedido.
+export function recebimento(loja, agora = new Date()) {
+  if (!loja.cozinha_aberta) return { aberto: false }
+  if (!loja.horario?.ativo) return { aberto: true }
+  const { semana } = loja.horario
+  const hoje = diaDe(agora)
+  const hora = horaDe(agora)
+  const janela = semana[diaDaSemana(hoje)]
+  if (janela.on && hora >= janela.ini && hora < janela.fim) return { aberto: true, fechaAs: janela.fim }
+
+  // Próxima abertura, para o cliente saber quando voltar.
+  for (let i = 0; i <= 7; i++) {
+    const dia = somarDias(hoje, i)
+    const d = semana[diaDaSemana(dia)]
+    if (!d.on || (i === 0 && hora >= d.ini)) continue
+    const quando = i === 0 ? 'hoje' : i === 1 ? 'amanhã' : SEMANA[diaDaSemana(dia)].toLowerCase()
+    return { aberto: false, foraDoHorario: true, volta: `${quando} às ${d.ini}` }
+  }
+  return { aberto: false, foraDoHorario: true }
 }

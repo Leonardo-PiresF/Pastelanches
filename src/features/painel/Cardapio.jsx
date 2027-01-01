@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import CampoPreco from './CampoPreco.jsx'
 import CampoFoto from './CampoFoto.jsx'
-import { TIPOS_PREPARO, categoriasDe } from '../../lib/config.js'
-import { criarProduto, removerProduto, salvarLoja, salvarProduto, salvarSaborEmFalta } from '../../lib/db.js'
+import { TIPOS_PREPARO, categoriaDe, categoriasDe } from '../../lib/config.js'
+import { vendidoPor } from '../../lib/formato.js'
+import { criarProduto, removerProduto, salvarLoja, salvarProduto, salvarOpcaoEmFalta } from '../../lib/db.js'
 
 const normalizar = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const numero = (v) => Number(String(v).replace(/\s|R\$/g, '').replace(',', '.'))
@@ -154,7 +155,7 @@ function Categorias({ catalogo, loja, produtos, aoFechar }) {
             <span className="acoes-categoria">
               <button type="button" className="botao-icone" aria-label={`Subir ${c.nome}`} disabled={i === 0} onClick={() => mover(i, -1)}>↑</button>
               <button type="button" className="botao-icone" aria-label={`Descer ${c.nome}`} disabled={i === lista.length - 1} onClick={() => mover(i, 1)}>↓</button>
-              <button type="button" className="botao-texto" disabled={quantos(c.id) > 0}
+              <button type="button" className="botao-texto" disabled={quantos(c.id) > 0 || c.festa}
                 title={quantos(c.id) ? 'Tire ou mude os itens desta categoria antes de removê-la' : undefined}
                 onClick={() => gravar(lista.filter((_, j) => j !== i))}>
                 Remover
@@ -176,26 +177,43 @@ function Categorias({ catalogo, loja, produtos, aoFechar }) {
 // ---------------------------------------------------------------
 // Item existente
 // ---------------------------------------------------------------
-// Tira do cardápio só o sabor que acabou (o suco de caju, por exemplo) e deixa o item à venda.
-function SaboresEmFalta({ sabores, aoMarcar }) {
-  const emFalta = sabores.em_falta ?? []
+// Bloqueia só a opção que acabou (o suco de caju, a água com gás) e deixa o item à venda.
+const MUITAS = 14 // acima disso (pizza, "à sua escolha") a lista abre no botão
+
+function Opcoes({ produto: p, aoErro }) {
+  const grupos = [
+    p.tamanhos && { campo: 'tamanhos', opcoes: p.tamanhos.map((t) => [t.nome, Boolean(t.em_falta)]) },
+    p.sabores && { campo: 'sabores', opcoes: p.sabores.opcoes.map((s) => [s, Boolean(p.sabores.em_falta?.includes(s))]) }
+  ].filter(Boolean)
+  const todas = grupos.flatMap((g) => g.opcoes)
+  const [aberto, setAberto] = useState(todas.length <= MUITAS)
+  if (!todas.length) return null
+  const bloqueadas = todas.filter(([, falta]) => falta).length
+
   return (
-    <div className="sabores-em-falta">
-      <p className="dica">Toque no que acabou. Some do site e do totem até você tocar de novo.</p>
-      {sabores.opcoes.map((s) => (
-        <button key={s} type="button" aria-pressed={emFalta.includes(s)} onClick={() => aoMarcar(s, !emFalta.includes(s))}>
-          {s}{emFalta.includes(s) && ' · em falta'}
+    <div className="opcoes-produto">
+      {todas.length > MUITAS && (
+        <button type="button" className="botao botao-secundario" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+          {aberto ? 'Esconder opções' : `Bloquear opções (${todas.length})`}{bloqueadas > 0 && <b>{bloqueadas}</b>}
         </button>
+      )}
+      {aberto && grupos.map(({ campo, opcoes }) => (
+        <div key={campo} role="group" aria-label={`Opções de ${p.nome}`}>
+          {opcoes.map(([nome, falta]) => (
+            <button key={nome} type="button" className="opcao-produto" aria-pressed={falta}
+              onClick={() => salvarOpcaoEmFalta(p.id, campo, nome, !falta).catch((e) => aoErro(e.message))}>
+              {nome}{falta && ' · bloqueado'}
+            </button>
+          ))}
+        </div>
       ))}
     </div>
   )
 }
 
-function LinhaProduto({ produto: p, categorias, aoErro }) {
+function LinhaProduto({ produto: p, categorias, naHora, aoErro }) {
   const [editando, setEditando] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
-  const [verSabores, setVerSabores] = useState(false)
-  const saboresEmFalta = p.sabores?.em_falta ?? []
   const salvar = (campos) => salvarProduto(p.id, campos).catch((e) => { aoErro(e.message); throw e })
 
   return (
@@ -206,6 +224,8 @@ function LinhaProduto({ produto: p, categorias, aoErro }) {
             <input aria-label="Nome" defaultValue={p.nome} maxLength={60} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.nome && salvar({ nome: e.target.value.trim() })} />
             <input aria-label="Descrição" defaultValue={p.descricao ?? ''} maxLength={160} placeholder="Descrição"
               onBlur={(e) => e.target.value.trim() !== (p.descricao ?? '') && salvar({ descricao: e.target.value.trim() || null })} />
+            <input aria-label="Quantidade da porção" defaultValue={p.unidade ?? ''} maxLength={20} placeholder="Porção, ex.: 25 un (vazio = unidade)"
+              onBlur={(e) => e.target.value.trim() !== (p.unidade ?? '') && salvar({ unidade: e.target.value.trim() || null })} />
             <select aria-label="Categoria" value={p.categoria} onChange={(e) => salvar({ categoria: e.target.value })}>
               {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
@@ -213,7 +233,7 @@ function LinhaProduto({ produto: p, categorias, aoErro }) {
         ) : (
           <>
             <b>{p.numero && <span className="numero">{String(p.numero).padStart(2, '0')}</span>}{p.nome}</b>
-            {(p.unidade || p.descricao) && <small>{[p.unidade, p.descricao].filter(Boolean).join(' · ')}</small>}
+            <small>{[vendidoPor(p), p.descricao].filter(Boolean).join(' · ')}</small>
           </>
         )}
       </div>
@@ -245,10 +265,11 @@ function LinhaProduto({ produto: p, categorias, aoErro }) {
             </label>
           </>
         )}
-        {p.sabores && (
-          <button type="button" className="botao botao-secundario botao-sabores" aria-expanded={verSabores} onClick={() => setVerSabores(!verSabores)}>
-            {p.sabores.rotulo} em falta{saboresEmFalta.length > 0 && <b>{saboresEmFalta.length}</b>}
-          </button>
+        {naHora && (
+          <label className="chave">
+            <input type="checkbox" checked={p.na_hora !== false} onChange={(e) => salvar({ na_hora: e.target.checked })} />
+            <span>{p.na_hora !== false ? `Também em ${naHora}` : 'Só encomenda'}</span>
+          </label>
         )}
         <button type="button" className="botao-texto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar'}</button>
         {excluindo ? (
@@ -262,7 +283,7 @@ function LinhaProduto({ produto: p, categorias, aoErro }) {
         )}
       </div>
 
-      {verSabores && <SaboresEmFalta sabores={p.sabores} aoMarcar={(sabor, falta) => salvarSaborEmFalta(p.id, sabor, falta).catch((e) => aoErro(e.message))} />}
+      <Opcoes produto={p} aoErro={aoErro} />
     </li>
   )
 }
@@ -273,11 +294,17 @@ export default function Cardapio({ produtos, loja }) {
   const [erro, setErro] = useState('')
   const [aberto, setAberto] = useState(null) // 'item' | 'categorias'
 
-  const categorias = categoriasDe(loja)[catalogo]
+  const todas = categoriasDe(loja)
+  const categorias = todas[catalogo]
+  const abaFesta = todas.cardapio.find((c) => c.festa)
+  const bloquear = (id, bloqueada) =>
+    salvarLoja({ categorias: { ...todas, [catalogo]: categorias.map((c) => (c.id === id ? { ...c, bloqueada } : c)) } })
+      .then(() => setErro('')).catch((e) => setErro(e.message))
   const termo = normalizar(busca.trim())
   const visiveis = produtos.filter((p) =>
     p.catalogo === catalogo && (!termo || normalizar(p.nome).includes(termo) || String(p.numero) === termo))
-  const emFalta = produtos.reduce((n, p) => n + (p.disponivel ? p.sabores?.em_falta?.length ?? 0 : 1), 0)
+  const opcoesEmFalta = (p) => (p.sabores?.em_falta?.length ?? 0) + (p.tamanhos?.filter((t) => t.em_falta).length ?? 0)
+  const emFalta = produtos.reduce((n, p) => n + (p.disponivel ? opcoesEmFalta(p) : 1), 0)
   const semCategoria = visiveis.filter((p) => !categorias.some((c) => c.id === p.categoria))
   const trocarCatalogo = (c) => { setCatalogo(c); setAberto(null) }
 
@@ -293,7 +320,7 @@ export default function Cardapio({ produtos, loja }) {
         <button type="button" className="botao" onClick={() => setAberto('item')}>Novo item</button>
         <button type="button" className="botao botao-secundario" onClick={() => setAberto('categorias')}>Categorias</button>
       </div>
-      <p className="dica">O preço salva sozinho quando você sai do campo. "Em falta" esconde o item do cardápio na hora.</p>
+      <p className="dica">O preço salva sozinho quando você sai do campo. Para bloquear, toque na opção que acabou, desligue "Tem hoje" no item ou "Vendendo" na categoria inteira. Some do site e do totem na hora.</p>
       {erro && <p className="erro-campo" role="alert">{erro}</p>}
 
       {aberto === 'item' && <NovoItem key={catalogo} catalogo={catalogo} categorias={categorias} produtos={produtos} aoFechar={() => setAberto(null)} />}
@@ -301,11 +328,21 @@ export default function Cardapio({ produtos, loja }) {
 
       {[...categorias, ...(semCategoria.length ? [{ id: null, nome: 'Sem categoria (não aparece no site)' }] : [])].map((cat) => {
         const lista = cat.id === null ? semCategoria : visiveis.filter((p) => p.categoria === cat.id)
-        if (!lista.length) return null
+        if (!lista.length && !(cat.festa && !termo)) return null
         return (
-          <section key={cat.id ?? 'sem'} className="grupo-produtos">
-            <h2>{cat.nome}</h2>
-            <ul>{lista.map((p) => <LinhaProduto key={p.id} produto={p} categorias={categorias} aoErro={setErro} />)}</ul>
+          <section key={cat.id ?? 'sem'} className={`grupo-produtos ${cat.bloqueada ? 'bloqueada' : ''}`}>
+            <header>
+              <h2>{cat.nome}</h2>
+              {cat.id && (
+                <label className="chave">
+                  <input type="checkbox" checked={!cat.bloqueada} onChange={(e) => bloquear(cat.id, !e.target.checked)} aria-label={`Vender ${cat.nome}`} />
+                  <span>{cat.bloqueada ? 'Categoria bloqueada' : 'Vendendo'}</span>
+                </label>
+              )}
+            </header>
+            {cat.festa && <p className="dica">Mostra os itens de "Salgados de festa" com "Também em {cat.nome}" ligado. Preço e falta se mudam lá.</p>}
+            <ul>{lista.map((p) => <LinhaProduto key={p.id} produto={p} categorias={categorias} aoErro={setErro}
+              naHora={p.catalogo === 'festa' && categoriaDe(todas, p)?.preparo !== 'assado' && abaFesta?.nome} />)}</ul>
           </section>
         )
       })}

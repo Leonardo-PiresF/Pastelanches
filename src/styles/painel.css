@@ -259,13 +259,16 @@ span.interruptor { display: inline-flex; align-items: center; cursor: default; }
 .menu-motoboy-lista button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-weight: 600; }
 .menu-motoboy-lista button:hover { background: var(--massa); }
 
-/* Sabor em falta */
-.botao-sabores { min-height: 40px; padding: 6px 12px; font-size: 14px; }
-.botao-sabores b { margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: var(--selo); color: var(--papel); font-size: 13px; }
-.sabores-em-falta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: var(--r-botao); background: var(--massa); }
-.sabores-em-falta .dica { flex-basis: 100%; margin: 0; }
-.sabores-em-falta button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--filete); border-radius: var(--r-botao); background: var(--papel); font-size: 15px; font-weight: 600; }
-.sabores-em-falta button[aria-pressed='true'] { border-color: var(--selo); background: var(--selo-claro); color: var(--selo-escuro); }
+/* Opções que dá para bloquear uma a uma */
+.opcoes-produto { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.opcoes-produto > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.opcoes-produto .botao { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+.opcoes-produto .botao b { margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: var(--selo); color: var(--papel); font-size: 13px; }
+.opcao-produto { min-height: 40px; padding: 6px 12px; border: 1px solid var(--filete); border-radius: var(--r-botao); background: var(--papel); font-size: 14px; font-weight: 600; }
+.opcao-produto[aria-pressed='true'] { border-color: var(--selo); background: var(--selo-claro); color: var(--selo-escuro); }
+.grupo-produtos > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.grupo-produtos.bloqueada > header .chave { color: var(--selo-escuro); }
+.grupo-produtos.bloqueada > ul { opacity: .5; }
 
 /* Foto enviada pelo painel */
 .campo-foto { display: flex; align-items: center; gap: 10px; }

@@ -1,4 +1,5 @@
 import Icone from '../../components/Icone.jsx'
+import { SeloCongelado } from '../../components/Preco.jsx'
 import { brl, nomeItem } from '../../lib/formato.js'
 
 // Quantidade com botões grandes. Com 1 unidade, o "menos" vira lixeira: um toque tira o item.
@@ -21,6 +22,7 @@ export default function Bandeja({ carrinho }) {
       {[...carrinho.itens].reverse().map((it) => (
         <li key={it.chave}>
           <span className="totem-bandeja-texto">
+            <SeloCongelado item={it} />
             <b>{nomeItem(it)}</b>
             <small>{it.obs && `${it.obs} · `}{brl(it.preco * it.qtd)}</small>
           </span>

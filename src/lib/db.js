@@ -1,5 +1,6 @@
 import { supabase, temSupabase } from './supabase.js'
 import { AGENDA_PADRAO, BANNER_PADRAO, BAIRROS, PRODUTOS, PROMOCOES } from '../data/cardapio.js'
+import { recebimento } from './agenda.js'
 import { recalcularItens, somar } from './pedido.js'
 import { atrasada, diaDe, momento, somarDias } from './tempo.js'
 import { ENCERRADOS, PAGAMENTOS, valePedido } from './config.js'
@@ -8,7 +9,7 @@ import { ENCERRADOS, PAGAMENTOS, valePedido } from './config.js'
 // Sem elas, roda em modo demonstração com tudo guardado no navegador.
 export const modoDemo = !temSupabase
 
-const CHAVE = 'pastelanches:demo-v6'
+const CHAVE = 'pastelanches:demo-v7'
 const CHAVE_TOTEM_DEMO = 'demo'
 const EVENTO = 'pastelanches:mudou'
 
@@ -87,23 +88,28 @@ export async function salvarProduto(id, campos) {
   return gravar('produtos', (d) => trocarNaLista(d.produtos, 'id', id, campos), () => supabase.from('produtos').update(campos).eq('id', id))
 }
 
-const marcarSabor = (sabores, sabor, falta) => {
-  const outros = (sabores.em_falta ?? []).filter((s) => s !== sabor)
-  return { ...sabores, em_falta: falta ? [...outros, sabor] : outros }
+// Marca uma opção (sabor ou tamanho) como em falta, sem mexer nas outras.
+const marcarOpcao = {
+  sabores: (sabores, nome, falta) => {
+    const outros = (sabores.em_falta ?? []).filter((s) => s !== nome)
+    return { ...sabores, em_falta: falta ? [...outros, nome] : outros }
+  },
+  tamanhos: (tamanhos, nome, falta) => tamanhos.map((t) => (t.nome === nome ? { ...t, em_falta: falta } : t))
 }
 
-// Um toque de cada vez, sempre em cima do que está gravado: marcar dois sabores seguidos não perde o primeiro.
-let filaSabores = Promise.resolve()
-export function salvarSaborEmFalta(id, sabor, falta) {
-  const vez = filaSabores.then(() => gravar(
+// Um toque de cada vez, sempre em cima do que está gravado: marcar duas opções seguidas não perde a primeira.
+let filaOpcoes = Promise.resolve()
+export function salvarOpcaoEmFalta(id, campo, nome, falta) {
+  const marcar = (produto) => ({ [campo]: marcarOpcao[campo](produto[campo], nome, falta) })
+  const vez = filaOpcoes.then(() => gravar(
     'produtos',
-    (d) => trocarNaLista(d.produtos, 'id', id, { sabores: marcarSabor(d.produtos.find((p) => p.id === id).sabores, sabor, falta) }),
+    (d) => trocarNaLista(d.produtos, 'id', id, marcar(d.produtos.find((p) => p.id === id))),
     async () => {
-      const { data, error } = await supabase.from('produtos').select('sabores').eq('id', id).single()
-      return error ? { error } : supabase.from('produtos').update({ sabores: marcarSabor(data.sabores, sabor, falta) }).eq('id', id)
+      const { data, error } = await supabase.from('produtos').select(campo).eq('id', id).single()
+      return error ? { error } : supabase.from('produtos').update(marcar(data)).eq('id', id)
     }
   ))
-  filaSabores = vez.catch(() => {})
+  filaOpcoes = vez.catch(() => {})
   return vez
 }
 
@@ -185,12 +191,12 @@ function criarPedidoDemo(p) {
     if (repetido) return { codigo: repetido.codigo, senha: repetido.senha }
   }
   if (!p.cliente?.nome?.trim()) throw new Error('informe o nome')
-  if (!totem && String(p.cliente.telefone || '').replace(/\D/g, '').length < 10) throw new Error('informe um WhatsApp válido')
+  if (String(p.cliente.telefone || '').replace(/\D/g, '').length < 10) throw new Error('informe um WhatsApp válido')
   const pagamento = p.pagamento ?? p.entrega?.pagamento
   if (!PAGAMENTOS.includes(pagamento)) throw new Error('escolha a forma de pagamento')
-  if (!totem && p.tipo !== 'encomenda' && !dados.loja.cozinha_aberta) throw new Error('a cozinha está fechada agora')
+  if (!totem && p.tipo !== 'encomenda' && !recebimento(dados.loja).aberto) throw new Error('agora a loja está recebendo só encomendas')
 
-  const itens = recalcularItens(p.itens, { tipo: p.tipo, totem }, dados)
+  const itens = recalcularItens(p.itens, p.tipo, dados)
   let taxa = 0
   const comEntrega = p.tipo === 'delivery' || (p.tipo === 'encomenda' && Boolean(p.entrega))
   if (comEntrega) {

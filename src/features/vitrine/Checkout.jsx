@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Folha from '../../components/Folha.jsx'
 import Stepper from '../../components/Stepper.jsx'
 import { LOJA, PAGAMENTOS } from '../../lib/config.js'
+import { SeloCongelado } from '../../components/Preco.jsx'
 import { brl, mascaraTelefone, nomeItem, notaPedido, somenteDigitos } from '../../lib/formato.js'
 import { criarPedido } from '../../lib/db.js'
 import { abrirWhatsApp } from '../../lib/whatsapp.js'
@@ -106,6 +107,7 @@ export default function Checkout({ aberto, aoFechar, carrinho, modo, aoMudarModo
         {carrinho.itens.map((it) => (
           <li key={it.chave}>
             <span className="checkout-item-texto">
+              <SeloCongelado item={it} />
               <b>{nomeItem(it)}</b>
               {it.obs && <small>{it.obs}</small>}
               <small>{brl(it.preco * it.qtd)}</small>

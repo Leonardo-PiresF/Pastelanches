@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Foto from '../../components/Foto.jsx'
 import Icone from '../../components/Icone.jsx'
+import { Por, SeloCongelado } from '../../components/Preco.jsx'
 import { brl } from '../../lib/formato.js'
 import { precoInicial, precoInicialOriginal } from '../../lib/pedido.js'
 
@@ -14,6 +15,7 @@ function Preco({ produto: p, curto = false }) {
     <span className={`preco ${antes ? 'preco-promo' : ''}`}>
       {antes && <s>{brl(antes)}</s>}
       {curto ? brl(precoInicial(p)) : preco(p)}
+      {!p.promocao && <Por item={p} />}
     </span>
   )
 }
@@ -44,8 +46,9 @@ function ItemLinha({ produto: p, aoEscolher }) {
     <li>
       <button type="button" className="item-linha" onClick={(e) => aoEscolher(p, e.currentTarget.querySelector('.botao-mais'))}>
         <span className="item-linha-texto">
+          <SeloCongelado item={p} />
           <b>{p.numero && <span className="numero">{numero(p)}</span>}{p.nome}</b>
-          {(p.descricao || p.unidade) && <small>{[p.descricao, p.unidade].filter(Boolean).join(' · ')}</small>}
+          {p.descricao && <small>{p.descricao}</small>}
           <Preco produto={p} />
         </span>
         <span className={`item-linha-lado ${p.foto ? 'com-foto' : ''}`}>
@@ -133,7 +136,7 @@ export function ParaFesta({ produtos }) {
           <a className="item-linha" href={`#/encomenda/${p.categoria}`}>
             <span className="item-linha-texto">
               <b>{p.nome}</b>
-              <small>Encomenda · 25 unidades</small>
+              <small>Encomenda</small>
               <Preco produto={p} />
             </span>
             <span className="item-linha-lado"><span className="botao-mais" aria-hidden="true"><Icone nome="seta" tamanho={18} /></span></span>
@@ -160,10 +163,10 @@ export function AtalhosFesta({ categorias }) {
 
 export function Listas({ categorias, produtos, aoEscolher }) {
   return categorias.map((cat) => {
-    const lista = produtos.filter((p) => p.categoria === cat.id)
+    const lista = produtos.filter((p) => p.aba === cat.id)
     if (!lista.length) return null
     return (
-      <section key={cat.id} id={`cat-${cat.id}`} className="categoria" aria-labelledby={`titulo-${cat.id}`}>
+      <section key={cat.id} id={`cat-${cat.id}`} className={`categoria ${cat.preparo === 'congelado' ? 'categoria-congelados' : ''}`} aria-labelledby={`titulo-${cat.id}`}>
         <header className="categoria-topo">
           <h2 id={`titulo-${cat.id}`} className="titulo-secao">{cat.nome}</h2>
           {cat.dica && <p className="dica">{cat.dica}</p>}

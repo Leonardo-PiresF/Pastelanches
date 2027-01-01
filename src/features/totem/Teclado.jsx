@@ -24,3 +24,14 @@ export default function Teclado({ valor, aoMudar, maximo, aoFechar }) {
     </div>
   )
 }
+
+export function TecladoNumerico({ valor, aoMudar, maximo, aoFechar }) {
+  return (
+    <div className="totem-teclado totem-teclado-numerico" role="group" aria-label="Teclado numérico">
+      {[...'123456789'].map((n) => <button key={n} type="button" onClick={() => valor.length < maximo && aoMudar(valor + n)}>{n}</button>)}
+      <button type="button" aria-label="Apagar número" onClick={() => aoMudar(valor.slice(0, -1))}><Icone nome="apagar" tamanho={30} /></button>
+      <button type="button" onClick={() => valor.length < maximo && aoMudar(`${valor}0`)}>0</button>
+      <button type="button" className="pronto" onClick={aoFechar}>Pronto</button>
+    </div>
+  )
+}

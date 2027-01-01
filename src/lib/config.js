@@ -48,12 +48,14 @@ export const PAGAMENTOS = ['Pix', 'Dinheiro', 'Cartão']
 
 // Categorias de fábrica. A loja cria e edita as dela no painel (ficam em loja.categorias);
 // enquanto não mexer, valem estas. "preparo" põe o selo no pedido; em encomenda, "assado"
-// só pode ser pedido a partir do dia seguinte.
+// só pode ser pedido a partir do dia seguinte. "festa" mostra os salgados de festa vendidos na hora;
+// "bloqueada" (ligada no painel) tira a categoria inteira do site e do totem.
 export const CATEGORIAS = {
   cardapio: [
     { id: 'pasteis', nome: 'Pastéis' },
     { id: 'especiais', nome: 'Pastéis especiais', dica: 'Peça pelo número. Do 01 ao 37 por R$ 28, do 38 ao 56 por R$ 32.' },
     { id: 'salgados', nome: 'Salgados', preparo: 'individual' },
+    { id: 'mini-fritos', nome: 'Mini salgados fritos', dica: 'Porção com 25 unidades do mesmo sabor, frita na hora.', festa: true },
     { id: 'sanduiches', nome: 'Sanduíches' },
     { id: 'panquecas', nome: 'Panquecas' },
     { id: 'pizzas', nome: 'Pizzas' },
@@ -63,7 +65,7 @@ export const CATEGORIAS = {
   ],
   festa: [
     { id: 'fritura', nome: 'Fritos', preparo: 'frito' },
-    { id: 'canudos', nome: 'Canudos', preparo: 'frito' },
+    { id: 'canudos', nome: 'Canudinhos', preparo: 'frito' },
     { id: 'f-pasteis', nome: 'Pastéis', preparo: 'frito' },
     { id: 'forno', nome: 'Salgados de forno', dica: 'Empadas, quiches, mini pizzas e assados. Peça com pelo menos 1 dia de antecedência.', preparo: 'assado' }
   ]

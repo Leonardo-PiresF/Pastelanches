@@ -4,14 +4,14 @@ import Icone from '../../components/Icone.jsx'
 import { Carregando, Erro } from '../../components/Estado.jsx'
 import Bandeja from './Bandeja.jsx'
 import Cardapio from './Cardapio.jsx'
-import Teclado from './Teclado.jsx'
+import Teclado, { TecladoNumerico } from './Teclado.jsx'
 import ItemFolha from '../vitrine/ItemFolha.jsx'
 import { itemDePromocao, itemDeProduto, paraEnvio } from '../vitrine/item.js'
 import { useCatalogo } from '../../hooks/useCatalogo.js'
 import { useCarrinho } from '../../hooks/useCarrinho.js'
-import { LOJA, arquivo, categoriasDe, preparoDe } from '../../lib/config.js'
-import { brl, nomeItem, senhaDe } from '../../lib/formato.js'
-import { aVenda, comPromocao, festaNaHora, promocoesDeHoje, recalcularItens, somar } from '../../lib/pedido.js'
+import { LOJA, arquivo, preparoDe } from '../../lib/config.js'
+import { brl, mascaraTelefone, nomeItem, senhaDe, somenteDigitos } from '../../lib/formato.js'
+import { montarCardapio, promocoesDeHoje, recalcularItens, somar } from '../../lib/pedido.js'
 import { carregarCatalogo, criarPedido, totemAutorizado } from '../../lib/db.js'
 import { codigoPix } from '../../lib/pix.js'
 import { abortarTef, cancelarTef, configTotem, pagarTef, statusTef } from '../../lib/tef.js'
@@ -19,13 +19,12 @@ import '../../styles/vitrine.css'
 import '../../styles/totem.css'
 
 // Autoatendimento no totem da loja (tela de toque, Chrome em modo quiosque).
-// Fluxo: onde vai comer > escolhe (o pedido fica sempre à vista) > paga > senha impressa. Sem login e sem WhatsApp.
+// Fluxo: onde vai comer > escolhe (o pedido fica sempre à vista) > nome, WhatsApp e pagamento > senha impressa.
 // Parado sem toque por um tempo, volta para o início e esvazia a sacola.
 const OCIOSO_MS = 90_000
 const AVISO_MS = 15_000 // pergunta "ainda está aí?" antes de zerar
 const FIM_MS = 25_000
 
-const FESTA = { id: 'festa-na-hora', nome: 'Salgados de festa', aviso: 'Cada porção vem com 25 unidades do mesmo sabor.' }
 const COMO = [['mesa', 'Comer aqui', 'talheres'], ['retirada', 'Para levar', 'sacola']]
 // Com o cartão no totem ligado, crédito e débito são cobrados no pinpad; desligado, no caixa.
 const opcoesPagamento = (cartaoNoTotem) => [
@@ -53,6 +52,7 @@ function Ticket({ pedido }) {
     <section className="totem-ticket" aria-hidden="true">
       <b>{LOJA.nome.toUpperCase()}</b>
       <p className="totem-ticket-senha">SENHA {senhaDe(pedido)}</p>
+      <p className="totem-ticket-nome">{pedido.nome}</p>
       <p className="totem-ticket-tipo">{pedido.tipo === 'mesa' ? 'COMER AQUI' : 'PARA LEVAR'}</p>
       <p>{pedido.codigo} · {new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>
       <hr />
@@ -95,9 +95,10 @@ export default function Totem({ chave }) {
   const [como, setComo] = useState('mesa')
   const [apagando, setApagando] = useState(false) // confirmação antes de zerar o pedido
   const [ausente, setAusente] = useState(false)
-  const [digitando, setDigitando] = useState(false)
+  const [digitando, setDigitando] = useState(null) // 'nome' | 'telefone'
   const [alvo, setAlvo] = useState(null)
   const [nome, setNome] = useState('')
+  const [telefone, setTelefone] = useState('')
   const [pagamento, setPagamento] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [problema, setProblema] = useState('')
@@ -111,22 +112,7 @@ export default function Totem({ chave }) {
 
   const vitrine = useMemo(() => {
     if (!dados) return null
-    const hoje = promocoesDeHoje(dados.promocoes)
-    const todas = categoriasDe(dados.loja)
-    // Fritos, canudos e pastéis de festa ficam juntos numa aba só, depois dos salgados.
-    const produtos = aVenda(dados.produtos)
-      .filter((p) => p.catalogo === 'cardapio' || festaNaHora(p, todas))
-      .map((p) => ({
-        ...comPromocao(p, hoje.filter((x) => x.tipo === 'preco')),
-        aba: p.catalogo === 'festa' ? FESTA.id : p.categoria
-      }))
-    const abas = [...todas.cardapio]
-    abas.splice(abas.findIndex((c) => c.id === 'salgados') + 1 || abas.length, 0, FESTA)
-    return {
-      produtos,
-      combos: hoje.filter((x) => x.tipo === 'combo'),
-      categorias: abas.filter((c) => produtos.some((p) => p.aba === c.id))
-    }
+    return { ...montarCardapio(dados), combos: promocoesDeHoje(dados.promocoes).filter((x) => x.tipo === 'combo') }
   }, [dados])
 
   function recomecar() {
@@ -134,12 +120,13 @@ export default function Totem({ chave }) {
     setEtapa('inicio')
     setAlvo(null)
     setNome('')
+    setTelefone('')
     setPagamento(null)
     setProblema('')
     setFeito(null)
     setApagando(false)
     setAusente(false)
-    setDigitando(false)
+    setDigitando(null)
   }
 
   // Volta ao início se ninguém tocar na tela. Na tela final, volta mais rápido.
@@ -196,6 +183,7 @@ export default function Totem({ chave }) {
       if (item.sabores) return setAlvo({ promocao: item })
       return carrinho.adicionar(itemDePromocao(item, {}))
     }
+    if (item.saborFixo) return carrinho.adicionar(itemDeProduto(item, { sabor: item.saborFixo, preco: item.preco }))
     if (item.tamanhos || item.sabores) return setAlvo({ produto: item })
     carrinho.adicionar(itemDeProduto(item, { preco: item.preco }))
   }
@@ -211,14 +199,14 @@ export default function Totem({ chave }) {
     tipo: como,
     origem: 'totem',
     chave_totem: chave,
-    cliente: { nome: nome.trim() || 'Totem' },
+    cliente: { nome: nome.trim(), telefone },
     itens: carrinho.itens.map(paraEnvio),
     observacoes: null,
     ...extra
   })
 
   function concluir(codigo, senha, extra = {}) {
-    setFeito({ codigo, senha, tipo: como, pagamento: extra.pagamento ?? pagamento, itens: carrinho.itens, total: carrinho.total, cartao: extra.cartao })
+    setFeito({ codigo, senha, nome: nome.trim(), tipo: como, pagamento: extra.pagamento ?? pagamento, itens: carrinho.itens, total: carrinho.total, cartao: extra.cartao })
     carrinho.esvaziar()
     setEtapa('fim')
   }
@@ -240,7 +228,7 @@ export default function Totem({ chave }) {
   // Antes de cobrar: item em falta ou preço que mudou aparece agora, não depois.
   async function conferirPedido() {
     const atual = await carregarCatalogo()
-    const { total } = somar(recalcularItens(carrinho.itens, { tipo: como, totem: true }, atual))
+    const { total } = somar(recalcularItens(carrinho.itens, como, atual))
     if (Math.abs(total - carrinho.total) > 0.001) {
       throw new Error('o preço de um item mudou. Cancele e monte o pedido de novo. Nada foi cobrado.')
     }
@@ -355,6 +343,10 @@ export default function Totem({ chave }) {
   const vazia = !carrinho.quantidade
   // Tirou tudo na tela de pagamento: volta para o cardápio.
   const pagando = etapa === 'pagar' && (!vazia || enviando)
+  // O que ainda falta para confirmar: [campo que abre no toque, texto do botão].
+  const falta = !nome.trim() ? ['nome', 'Colocar meu nome']
+    : somenteDigitos(telefone).length < 10 ? ['telefone', 'Colocar meu WhatsApp']
+      : !pagamento ? [null, 'Escolha o pagamento'] : null
 
   return (
     <main className="totem totem-pedido">
@@ -372,6 +364,22 @@ export default function Totem({ chave }) {
 
       {pagando ? (
         <section className="totem-pagar">
+          <h1>Seus dados</h1>
+          <div className="totem-dados">
+            <button type="button" className="campo-toque" aria-expanded={digitando === 'nome'} onClick={() => setDigitando('nome')}>
+              <small>Nome</small>{nome ? <b>{nome}</b> : 'Toque para escrever'}
+            </button>
+            <button type="button" className="campo-toque" aria-expanded={digitando === 'telefone'} onClick={() => setDigitando('telefone')}>
+              <small>WhatsApp com DDD</small>{telefone ? <b>{telefone}</b> : 'Toque para digitar'}
+            </button>
+          </div>
+          {digitando === 'nome' && (
+            <Teclado valor={nome} aoMudar={setNome} maximo={30}
+              aoFechar={() => setDigitando(nome.trim() && somenteDigitos(telefone).length < 10 ? 'telefone' : null)} />
+          )}
+          {digitando === 'telefone' && (
+            <TecladoNumerico valor={somenteDigitos(telefone)} aoMudar={(v) => setTelefone(mascaraTelefone(v))} maximo={11} aoFechar={() => setDigitando(null)} />
+          )}
           <h1>Como você vai pagar?</h1>
           <div className="totem-pagamentos">
             {pagamentos.map(([id, rotulo, dica]) => (
@@ -379,12 +387,6 @@ export default function Totem({ chave }) {
                 <b>{rotulo}</b><small>{dica}</small>
               </button>
             ))}
-          </div>
-          <div className="totem-nome">
-            <button type="button" className="campo-toque" onClick={() => setDigitando(true)}>
-              {nome ? <>Chamar por <b>{nome}</b></> : 'Colocar meu nome (opcional)'}
-            </button>
-            {digitando && <Teclado valor={nome} aoMudar={setNome} maximo={30} aoFechar={() => setDigitando(false)} />}
           </div>
           {problema && <p className="erro-campo" role="alert">{problema}</p>}
         </section>
@@ -399,7 +401,7 @@ export default function Totem({ chave }) {
           {pagando && <button type="button" className="totem-botao-secundario" disabled={enviando} onClick={() => { setProblema(''); setEtapa('cardapio') }}>Adicionar mais</button>}
           <span className="totem-total"><small>Total</small>{brl(carrinho.total)}</span>
           {pagando
-            ? <button type="button" className="totem-botao" disabled={!pagamento || enviando} onClick={enviar}>{enviando ? 'Enviando…' : pagamento ? 'Confirmar pedido' : 'Escolha o pagamento'}</button>
+            ? <button type="button" className="totem-botao" disabled={enviando || (falta && !falta[0])} onClick={() => (falta ? setDigitando(falta[0]) : enviar())}>{enviando ? 'Enviando…' : falta ? falta[1] : 'Confirmar pedido'}</button>
             : <button type="button" className="totem-botao" disabled={vazia} onClick={() => setEtapa('pagar')}>Ir para o pagamento</button>}
         </footer>
       </aside>

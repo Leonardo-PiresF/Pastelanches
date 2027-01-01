@@ -58,13 +58,53 @@ create table if not exists loja (
 alter table loja add column if not exists banner jsonb;
 alter table loja add column if not exists motoboys jsonb not null default '[]'::jsonb;  -- [{ nome, telefone }]
 alter table loja add column if not exists totem jsonb;  -- { modo: 'desligado'|'simulacao'|'tef', agente }
-alter table loja add column if not exists categorias jsonb;  -- { cardapio: [{ id, nome, dica, preparo }], festa: [...] }
+-- Horário dos pedidos normais: { ativo, semana: [{on, ini, fim} x7] }. Sem isso (ou desligado), vale só o botão do painel.
+alter table loja add column if not exists horario jsonb;
+-- { cardapio: [{ id, nome, dica, preparo, bloqueada, festa }], festa: [...] }. "festa": mostra os salgados de festa vendidos na hora.
+alter table loja add column if not exists categorias jsonb;
 
 -- Categorias de fábrica (iguais às do site). Valem até a loja editar as dela no painel.
 create or replace function categorias_padrao() returns jsonb language sql immutable as $$
-  select '{"cardapio":[{"id":"pasteis","nome":"Pastéis"},{"id":"especiais","nome":"Pastéis especiais","dica":"Peça pelo número. Do 01 ao 37 por R$ 28, do 38 ao 56 por R$ 32."},{"id":"salgados","nome":"Salgados","preparo":"individual"},{"id":"sanduiches","nome":"Sanduíches"},{"id":"panquecas","nome":"Panquecas"},{"id":"pizzas","nome":"Pizzas"},{"id":"lasanhas","nome":"Lasanhas"},{"id":"bebidas","nome":"Bebidas"},{"id":"congelados","nome":"Congelados","dica":"Para fritar ou assar em casa.","preparo":"congelado"}],"festa":[{"id":"fritura","nome":"Fritos","preparo":"frito"},{"id":"canudos","nome":"Canudos","preparo":"frito"},{"id":"f-pasteis","nome":"Pastéis","preparo":"frito"},{"id":"forno","nome":"Salgados de forno","dica":"Empadas, quiches, mini pizzas e assados. Peça com pelo menos 1 dia de antecedência.","preparo":"assado"}]}'::jsonb
+  select '{"cardapio":[{"id":"pasteis","nome":"Pastéis"},{"id":"especiais","nome":"Pastéis especiais","dica":"Peça pelo número. Do 01 ao 37 por R$ 28, do 38 ao 56 por R$ 32."},{"id":"salgados","nome":"Salgados","preparo":"individual"},{"id":"mini-fritos","nome":"Mini salgados fritos","dica":"Porção com 25 unidades do mesmo sabor, frita na hora.","festa":true},{"id":"sanduiches","nome":"Sanduíches"},{"id":"panquecas","nome":"Panquecas"},{"id":"pizzas","nome":"Pizzas"},{"id":"lasanhas","nome":"Lasanhas"},{"id":"bebidas","nome":"Bebidas"},{"id":"congelados","nome":"Congelados","dica":"Para fritar ou assar em casa.","preparo":"congelado"}],"festa":[{"id":"fritura","nome":"Fritos","preparo":"frito"},{"id":"canudos","nome":"Canudinhos","preparo":"frito"},{"id":"f-pasteis","nome":"Pastéis","preparo":"frito"},{"id":"forno","nome":"Salgados de forno","dica":"Empadas, quiches, mini pizzas e assados. Peça com pelo menos 1 dia de antecedência.","preparo":"assado"}]}'::jsonb
 $$;
 update loja set categorias = categorias_padrao() where categorias is null;
+
+-- Só na primeira vez: cria "Mini salgados fritos" depois de "Salgados" e troca "Canudos" por "Canudinhos".
+update loja set categorias = jsonb_build_object(
+  'cardapio', (
+    select jsonb_agg(item order by pos) from (
+      select c as item, n * 2 as pos from jsonb_array_elements(categorias->'cardapio') with ordinality x(c, n)
+      union all
+      select '{"id":"mini-fritos","nome":"Mini salgados fritos","dica":"Porção com 25 unidades do mesmo sabor, frita na hora.","festa":true}'::jsonb,
+        coalesce((select n * 2 + 1 from jsonb_array_elements(categorias->'cardapio') with ordinality x(c, n) where c->>'id' = 'salgados'), 9999)
+    ) lista),
+  'festa', (
+    select jsonb_agg(case when c->>'id' = 'canudos' and c->>'nome' = 'Canudos' then c || '{"nome":"Canudinhos"}' else c end order by n)
+    from jsonb_array_elements(categorias->'festa') with ordinality x(c, n))
+) where not categorias->'cardapio' @> '[{"id":"mini-fritos"}]';
+
+-- Salgado de festa que também sai na hora, no cardápio e no totem. A loja liga e desliga no painel.
+do $$ begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'produtos' and column_name = 'na_hora') then
+    alter table produtos add column na_hora boolean not null default true;
+    update produtos set na_hora = false where id = 'festa-f-pasteis-4';  -- Pastel de Romeu e Julieta: só encomenda
+  end if;
+end $$;
+
+-- Pedido normal pelo site: botão "Recebendo todos os pedidos" ligado e, se houver horário definido, dentro dele.
+create or replace function recebendo_agora() returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select l.cozinha_aberta and (
+    not coalesce((l.horario->>'ativo')::boolean, false)
+    or coalesce((
+      select (d->>'on')::boolean and to_char(t.agora, 'HH24:MI') >= d->>'ini' and to_char(t.agora, 'HH24:MI') < d->>'fim'
+      from (select now() at time zone 'America/Bahia' as agora) t,
+        lateral (select l.horario->'semana'->extract(dow from t.agora)::int as d) dia
+    ), false))
+  from loja l where l.id = 1
+$$;
 
 create table if not exists datas_especiais (
   data date primary key,
@@ -171,7 +211,9 @@ declare
   v_retirada timestamptz;
   v_forno boolean := false;
   v_preparo text;
-  -- Totem da loja: só mesa ou retirada, sem WhatsApp (o cliente está ali na frente).
+  v_categorias jsonb := coalesce((select categorias from loja where id = 1), categorias_padrao());
+  v_cat jsonb;
+  -- Totem da loja: só mesa ou retirada.
   v_pago boolean := false;  -- cartão aprovado no pinpad do totem
   v_totem boolean := coalesce(p->>'origem' = 'totem' and p->>'tipo' in ('mesa', 'retirada')
     and totem_autorizado(p->>'chave_totem'), false);
@@ -207,7 +249,7 @@ begin
   if p->>'origem' = 'totem' and not v_totem then
     raise exception 'totem não autorizado. Chame um atendente';
   end if;
-  if not v_totem and char_length(regexp_replace(coalesce(p->'cliente'->>'telefone', ''), '\D', '', 'g')) < 10 then
+  if char_length(regexp_replace(coalesce(p->'cliente'->>'telefone', ''), '\D', '', 'g')) < 10 then
     raise exception 'informe um WhatsApp válido';
   end if;
   if jsonb_array_length(coalesce(p->'itens', '[]'::jsonb)) not between 1 and 60 then
@@ -217,8 +259,8 @@ begin
     raise exception 'escolha a forma de pagamento';
   end if;
   -- "Só encomendas" fecha o site, não o totem: se ele está ligado na loja, aceita pedido.
-  if not v_totem and v_tipo <> 'encomenda' and not (select cozinha_aberta from loja where id = 1) then
-    raise exception 'a cozinha está fechada agora';
+  if not v_totem and v_tipo <> 'encomenda' and not recebendo_agora() then
+    raise exception 'agora a loja está recebendo só encomendas';
   end if;
 
   for v_item in select * from jsonb_array_elements(p->'itens') loop
@@ -235,9 +277,15 @@ begin
     else
       select * into v_prod from produtos where id = v_item->>'produto_id' and disponivel;
       if not found then raise exception 'item indisponível: %', v_item->>'nome'; end if;
-      -- Salgado de festa é de encomenda; no totem também sai na hora, menos os de forno (conferido abaixo).
-      if (v_tipo = 'encomenda') <> (v_prod.catalogo = 'festa') and not (v_totem and v_prod.catalogo = 'festa') then
+      -- Salgado de festa é de encomenda; os marcados "Na hora" também saem no pedido normal, menos os de forno (abaixo).
+      if (v_tipo = 'encomenda') <> (v_prod.catalogo = 'festa') and not (v_prod.catalogo = 'festa' and v_prod.na_hora) then
         raise exception 'item fora do cardápio deste pedido';
+      end if;
+      select c into v_cat from jsonb_array_elements(v_categorias->v_prod.catalogo) c where c->>'id' = v_prod.categoria;
+      if coalesce((v_cat->>'bloqueada')::boolean, false)
+         or (v_tipo <> 'encomenda' and v_prod.catalogo = 'festa'
+             and v_categorias->'cardapio' @> '[{"festa": true, "bloqueada": true}]') then
+        raise exception 'em falta hoje: %', v_item->>'nome';
       end if;
       -- Procura o nome inteiro do sabor: alguns têm vírgula, como "Mista (calabresa, presunto e frango)".
       if exists (select 1 from jsonb_array_elements_text(coalesce(v_prod.sabores->'em_falta', '[]'::jsonb)) s
@@ -248,18 +296,16 @@ begin
       if v_prod.tamanhos is not null then
         select (t->>'preco')::numeric into v_preco
           from jsonb_array_elements(v_prod.tamanhos) t
-          where t->>'nome' = v_item->>'tamanho';
-        if v_preco is null then raise exception 'tamanho inválido'; end if;
+          where t->>'nome' = v_item->>'tamanho' and not coalesce((t->>'em_falta')::boolean, false);
+        if v_preco is null then raise exception 'em falta hoje: % (%)', v_item->>'nome', v_item->>'tamanho'; end if;
       else
         v_preco := v_prod.preco;
       end if;
       v_preco := preco_promocional(v_prod, v_preco);
       -- Selo de preparo vem da categoria. Em encomenda, item assado só a partir de amanhã.
-      select c->>'preparo' into v_preparo
-        from jsonb_array_elements(coalesce((select categorias from loja where id = 1), categorias_padrao())->v_prod.catalogo) c
-        where c->>'id' = v_prod.categoria;
+      v_preparo := v_cat->>'preparo';
       if v_prod.catalogo = 'festa' and v_preparo = 'assado' then
-        if v_totem then raise exception 'salgado de forno só por encomenda'; end if;
+        if v_tipo <> 'encomenda' then raise exception 'salgado de forno só por encomenda'; end if;
         v_forno := true;
       end if;
     end if;

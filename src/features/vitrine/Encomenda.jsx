@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Stepper from '../../components/Stepper.jsx'
 import Topo from '../../components/Topo.jsx'
+import { Por } from '../../components/Preco.jsx'
 import { Carregando, Erro } from '../../components/Estado.jsx'
 import { useCatalogo } from '../../hooks/useCatalogo.js'
 import { useCarrinho } from '../../hooks/useCarrinho.js'
@@ -43,7 +44,7 @@ export default function Encomenda({ categoria }) {
     if (!dados) return []
     const promos = promocoesDeHoje(dados.promocoes).filter((p) => p.tipo === 'preco')
     const nomes = Object.fromEntries(categoriasDe(dados.loja).festa.map((c) => [c.id, c]))
-    return aVenda(dados.produtos).filter((p) => p.catalogo === 'festa')
+    return aVenda(dados.produtos, categoriasDe(dados.loja)).filter((p) => p.catalogo === 'festa')
       .map((p) => ({ ...comPromocao(p, promos), assado: nomes[p.categoria]?.preparo === 'assado' }))
   }, [dados])
 
@@ -149,7 +150,7 @@ export default function Encomenda({ categoria }) {
                     <li key={p.id}>
                       <span className="linha-texto">
                         <b>{p.nome}</b>
-                        <span className={`preco ${p.original ? 'preco-promo' : ''}`}>{p.original && <s>{brl(p.original.preco)}</s>}{brl(p.preco)}</span>
+                        <span className={`preco ${p.original ? 'preco-promo' : ''}`}>{p.original && <s>{brl(p.original.preco)}</s>}{brl(p.preco)}<Por item={p} /></span>
                       </span>
                       <Stepper valor={quantos(p.id)} aoMudar={(q) => mudar(p, q)} rotulo={p.nome} />
                     </li>

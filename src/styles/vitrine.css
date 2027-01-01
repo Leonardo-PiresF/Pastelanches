@@ -579,3 +579,8 @@
 .pix-qr { width: 220px; height: 220px; border-radius: 8px; }
 .pix-acoes { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
 .botao-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+
+.categoria-congelados .categoria-topo { padding: 14px 16px; border-radius: var(--r-foto); background: #DCEBFB; color: #12457A; }
+.categoria-congelados .categoria-topo .dica { color: inherit; font-weight: 600; }
+.categoria-congelados .item-linha { border-color: #BFD9F2; }
+.item-linha-texto .preco-por { display: inline; font-size: .82em; }

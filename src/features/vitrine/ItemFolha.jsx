@@ -3,6 +3,7 @@ import Folha from '../../components/Folha.jsx'
 import Foto from '../../components/Foto.jsx'
 import Icone from '../../components/Icone.jsx'
 import Stepper from '../../components/Stepper.jsx'
+import { Por, SeloCongelado } from '../../components/Preco.jsx'
 import { brl } from '../../lib/formato.js'
 import { precoDe, precoInicial, precoInicialOriginal } from '../../lib/pedido.js'
 import { itemDePromocao, itemDeProduto } from './item.js'
@@ -84,11 +85,13 @@ function Conteudo({ alvo, aoAdicionar, aoFechar, Teclado }) {
       </div>
 
       <div className="item-folha-cabeca">
+        <SeloCongelado item={base} />
         <h2>{nome}</h2>
         {(base.descricao || base.texto) && <p>{base.descricao ?? base.texto}</p>}
         <span className={`preco ${produto?.original ? 'preco-promo' : ''}`}>
           {produto?.original && <s>{brl(precoInicialOriginal(produto))}</s>}
           {produto?.tamanhos ? `a partir de ${brl(precoInicial(produto))}` : brl(preco)}
+          {produto && <Por item={produto} />}
         </span>
       </div>
 

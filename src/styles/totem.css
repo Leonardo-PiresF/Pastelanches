@@ -56,6 +56,12 @@
 .totem-lista > header.com-foto .foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; }
 .totem-lista > header.com-foto::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .72), rgb(0 0 0 / 0) 75%); }
 .totem-lista > header.com-foto h1 { position: relative; z-index: 1; padding: 18px 22px; color: #fff; }
+.totem-lista h2 { margin: 24px 0 12px; font: 800 26px/1.2 var(--titulo); }
+.totem-lista h2:first-of-type { margin-top: 0; }
+.totem-lista > header.com-foto h1 small { color: #fff; }
+.totem-metades { min-width: 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.totem-metades .totem-lista { min-height: 0; padding: 20px 14px 32px; }
+.totem-metades .totem-lista + .totem-lista { border-left: 2px solid var(--filete); }
 .totem-lista > ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; }
 
 .totem-cartao { display: flex; flex-direction: column; border: 2px solid transparent; border-radius: 18px; background: var(--papel); box-shadow: var(--sombra-leve); }
@@ -66,7 +72,10 @@
 .totem-cartao-nome small { margin-right: 8px; color: var(--selo); font-size: 20px; }
 .totem-cartao-desc { font-size: 18px; line-height: 1.35; color: var(--texto-2); }
 .totem-cartao-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px 12px 16px; }
-.totem-cartao-preco { display: flex; flex-direction: column; font-size: 24px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.totem-cartao-preco { display: flex; flex-direction: column; font-size: 24px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.totem-cartao-valor { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.totem-cartao-valor .preco-por { margin: 0; }
+.totem .selo-congelado { padding: 5px 12px; border-radius: 8px; font-size: 17px; }
 .totem-cartao-preco small, .totem-cartao-preco s { font-size: 16px; font-weight: 600; color: var(--texto-2); }
 .totem-adicionar { position: relative; min-width: 60px; height: 60px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 16px; background: var(--selo); color: var(--papel); font-size: 20px; font-weight: 800; }
 .totem-adicionar b { min-width: 30px; height: 30px; display: grid; place-items: center; border-radius: 15px; background: var(--papel); color: var(--selo-escuro); font-size: 18px; }
@@ -105,12 +114,19 @@
 .totem-pagamentos small { font-size: 20px; color: var(--texto-2); }
 .totem-pagamentos button[aria-pressed='true'] { border-color: var(--selo); background: var(--selo-claro); }
 .totem .campo-toque { width: 100%; min-height: 76px; padding: 12px 22px; border: 2px dashed var(--apagado); border-radius: 18px; background: var(--papel); color: var(--texto-2); font-size: 22px; font-weight: 600; text-align: left; }
+.totem-dados { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.totem-dados .campo-toque { min-height: 100px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.totem-dados .campo-toque small { font-size: 18px; }
+.totem-dados .campo-toque b { font-size: 26px; }
+.totem-dados .campo-toque[aria-expanded='true'] { border: 3px solid var(--selo); }
 .totem .campo-toque b { color: var(--fritura); }
 .totem .erro-campo { font-size: 22px; }
 
 .totem-teclado { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 14px; border-radius: 18px; background: var(--filete); }
 .totem-teclado > div { display: flex; justify-content: center; gap: 8px; }
 .totem-teclado button { flex: 1 1 0; max-width: 84px; min-width: 0; height: 68px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: var(--papel); color: var(--fritura); font-size: 25px; font-weight: 700; }
+.totem-teclado-numerico { width: min(100%, 460px); align-self: center; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 0; }
+.totem-teclado-numerico button { width: 100%; max-width: none; }
 .totem-teclado .larga { flex-grow: 1.6; max-width: 130px; }
 .totem-teclado .espaco { max-width: none; flex-grow: 3; }
 .totem-teclado .pronto { max-width: none; background: var(--fritura); color: var(--papel); }
@@ -186,6 +202,7 @@
   .totem-ticket > b { display: block; text-align: center; font-size: 17px; }
   .totem-ticket p { margin: 4px 0; }
   .totem-ticket-senha { text-align: center; font-size: 44px; font-weight: 700; }
+  .totem-ticket-nome { text-align: center; font-size: 22px; font-weight: 700; }
   .totem-ticket-tipo { text-align: center; font-size: 20px; font-weight: 700; }
   .totem-ticket hr { border: 0; border-top: 2px dashed #000; }
   .totem-ticket ul { list-style: none; margin: 0; padding: 0; }

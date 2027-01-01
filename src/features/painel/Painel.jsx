@@ -9,6 +9,7 @@ import Loja from './Loja.jsx'
 import Vendas from './Vendas.jsx'
 import { liberarSom, somLiberado, tocarAviso, usePedidos } from './usePedidos.js'
 import { useCatalogo } from '../../hooks/useCatalogo.js'
+import { useRecebimento } from '../../hooks/useRecebimento.js'
 import { Carregando, Erro } from '../../components/Estado.jsx'
 import { aoMudarSessao, modoDemo, sair, salvarLoja, sessaoAtual } from '../../lib/db.js'
 import { arquivo, completarPreparo } from '../../lib/config.js'
@@ -77,6 +78,8 @@ function Area({ aba, papel, aoSair }) {
   }
 
   const cozinhaAberta = catalogo.dados?.loja.cozinha_aberta
+  const recebe = useRecebimento(catalogo.dados?.loja)
+  const rotuloRecebimento = recebe?.aberto ? 'Recebendo todos os pedidos' : recebe?.foraDoHorario ? 'Fora do horário: só encomendas' : 'Só encomendas'
   const motoboys = catalogo.dados?.loja.motoboys ?? []
   const alternarCozinha = () =>
     salvarLoja({ cozinha_aberta: !cozinhaAberta }).then(() => setErroLoja('')).catch((e) => setErroLoja(e.message))
@@ -120,16 +123,16 @@ function Area({ aba, papel, aoSair }) {
         <img src={arquivo('/logo.webp')} alt="" width="40" height="40" />
         <h1>Painel <small>{estacao.nome}</small></h1>
         {catalogo.dados && papel !== 'gerente' && (
-          <span className={`interruptor ${cozinhaAberta ? 'ligado' : ''}`}>{cozinhaAberta ? 'Recebendo todos os pedidos' : 'Só encomendas'}</span>
+          <span className={`interruptor ${recebe.aberto ? 'ligado' : ''}`}>{rotuloRecebimento}</span>
         )}
         {catalogo.dados && papel === 'gerente' && (
           <button
             type="button"
-            className={`interruptor ${cozinhaAberta ? 'ligado' : ''}`}
+            className={`interruptor ${recebe.aberto ? 'ligado' : ''}`}
             aria-pressed={cozinhaAberta}
             onClick={alternarCozinha}
           >
-            {cozinhaAberta ? 'Recebendo todos os pedidos' : 'Só encomendas'}
+            {rotuloRecebimento}
           </button>
         )}
         <label className="chave">

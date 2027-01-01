@@ -56,22 +56,46 @@ export function comPromocao(produto, promosHoje) {
   }
 }
 
-// O que dá para pedir agora: item com "Tem hoje" marcado e só os sabores que não estão em falta.
-export const aVenda = (produtos) => produtos
-  .filter((p) => p.disponivel)
-  .map((p) => (p.sabores?.em_falta?.length
-    ? { ...p, sabores: { ...p.sabores, opcoes: p.sabores.opcoes.filter((s) => !p.sabores.em_falta.includes(s)) } }
-    : p))
-  .filter((p) => !p.sabores || p.sabores.opcoes.length > 0)
+// O que dá para pedir agora: item com "Tem hoje" marcado, em categoria não bloqueada,
+// e só com os sabores e tamanhos que não estão em falta.
+export const aVenda = (produtos, categorias) => produtos
+  .filter((p) => p.disponivel && !categoriaDe(categorias, p)?.bloqueada)
+  .map((p) => ({
+    ...p,
+    preparo: categoriaDe(categorias, p)?.preparo ?? null,
+    tamanhos: p.tamanhos?.filter((t) => !t.em_falta) ?? null,
+    sabores: p.sabores && { ...p.sabores, opcoes: p.sabores.opcoes.filter((s) => !p.sabores.em_falta?.includes(s)) }
+  }))
+  .filter((p) => p.tamanhos?.length !== 0 && p.sabores?.opcoes.length !== 0)
 
 // Procura o nome inteiro do sabor: alguns têm vírgula, como "Mista (calabresa, presunto e frango)".
 const entreVirgulas = (texto) => `, ${String(texto ?? '').replace(/\s*[,/]\s*/g, ', ')}, `
 const temSaborEmFalta = (produto, detalhe) =>
   Boolean(produto.sabores?.em_falta?.some((s) => entreVirgulas(detalhe).includes(entreVirgulas(s))))
 
-// Salgado de festa que o totem vende na hora. Os de forno continuam só por encomenda.
-export const festaNaHora = (produto, categorias) =>
-  produto.catalogo === 'festa' && categoriaDe(categorias, produto)?.preparo !== 'assado'
+// Salgado de festa vendido também na hora ("Na hora" ligado no painel). Os de forno, só por encomenda.
+const festaNaHora = (produto, categorias) =>
+  produto.catalogo === 'festa' && produto.na_hora !== false && categoriaDe(categorias, produto)?.preparo !== 'assado'
+
+// Cardápio do dia, igual no site e no totem: produtos com o preço de hoje e a aba onde aparecem.
+export function montarCardapio({ produtos, promocoes, loja }) {
+  const categorias = categoriasDe(loja)
+  const abaFesta = categorias.cardapio.find((c) => c.festa)
+  const promosHoje = promocoesDeHoje(promocoes)
+  const lista = aVenda(produtos, categorias)
+    .filter((p) => p.catalogo === 'cardapio' || (abaFesta && festaNaHora(p, categorias)))
+    .map((p) => {
+      const daFesta = p.catalogo === 'festa'
+      return {
+        ...comPromocao(p, promosHoje),
+        aba: daFesta ? abaFesta.id : p.categoria,
+        grupo: daFesta ? categoriaDe(categorias, p).nome : null,
+        foto: p.foto ?? (daFesta ? '/fotos/banner-salgados.webp' : null)
+      }
+    })
+  const abas = categorias.cardapio.filter((c) => !c.bloqueada && lista.some((p) => p.aba === c.id))
+  return { categorias: abas, produtos: lista.filter((p) => abas.some((c) => c.id === p.aba)) }
+}
 
 export const precoDe = (produto, tamanho) =>
   produto.tamanhos ? produto.tamanhos.find((t) => t.nome === tamanho)?.preco ?? null : produto.preco
@@ -93,8 +117,10 @@ export function somar(itens, taxa = 0) {
   return { subtotal, taxa, total: subtotal + taxa }
 }
 
-export function recalcularItens(entrada, { tipo, totem = false }, { produtos, promocoes, loja }, agora) {
+export function recalcularItens(entrada, tipo, { produtos, promocoes, loja }, agora) {
   const promosHoje = promocoesDeHoje(promocoes, agora)
+  const categorias = categoriasDe(loja)
+  const festaBloqueada = categorias.cardapio.some((c) => c.festa && c.bloqueada)
   return entrada.map((item) => {
     const qtd = Math.max(1, Math.min(99, Number(item.qtd) || 1))
     let preco
@@ -108,13 +134,16 @@ export function recalcularItens(entrada, { tipo, totem = false }, { produtos, pr
       const produto = produtos.find((p) => p.id === item.produto_id && p.disponivel)
       if (!produto) throw new Error(`item indisponível: ${item.nome}`)
       const doPedido = (tipo === 'encomenda') === (produto.catalogo === 'festa')
-      if (!doPedido && !(totem && festaNaHora(produto, categoriasDe(loja)))) throw new Error('item fora do cardápio deste pedido')
+      if (!doPedido && !festaNaHora(produto, categorias)) throw new Error('item fora do cardápio deste pedido')
+      const cat = categoriaDe(categorias, produto)
+      if (cat?.bloqueada || (tipo !== 'encomenda' && produto.catalogo === 'festa' && festaBloqueada)) throw new Error(`em falta hoje: ${item.nome}`)
+      if (produto.tamanhos?.find((t) => t.nome === item.tamanho)?.em_falta) throw new Error(`em falta hoje: ${item.nome} (${item.tamanho})`)
       if (temSaborEmFalta(produto, item.detalhe)) throw new Error(`em falta hoje: ${item.nome} (${item.detalhe})`)
       preco = precoDe(produto, item.tamanho)
       if (preco === null) throw new Error('tamanho inválido')
       preco = comDesconto(produto, preco, promosHoje)
       categoria = produto.categoria
-      preparo = categoriaDe(categoriasDe(loja), produto)?.preparo ?? null
+      preparo = cat?.preparo ?? null
     }
     return {
       produto_id: item.produto_id ?? null,

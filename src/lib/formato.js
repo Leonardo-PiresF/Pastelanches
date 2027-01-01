@@ -111,3 +111,6 @@ export function mensagemCliente(p) {
   if (p.status === 'novo') return `${oi} Recebemos seu pedido (senha ${senhaDe(p)}).`
   return `${oi} Seu pedido (senha ${senhaDe(p)}) já está em produção.`
 }
+
+// Ao lado do preço: o valor é de uma unidade ou de uma porção fechada ("porção com 25 un").
+export const vendidoPor = (p) => (p.unidade ? `porção com ${p.unidade}` : 'unidade')

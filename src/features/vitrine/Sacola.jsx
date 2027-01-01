@@ -1,4 +1,5 @@
 import Stepper from '../../components/Stepper.jsx'
+import { SeloCongelado } from '../../components/Preco.jsx'
 import { brl, nomeItem } from '../../lib/formato.js'
 
 const AVISO = {
@@ -22,6 +23,7 @@ export default function Sacola({ carrinho, modo, cozinhaAberta, aoFechar }) {
           {carrinho.itens.map((it) => (
             <li key={it.chave}>
               <span className="sacola-item-nome">
+                <SeloCongelado item={it} />
                 <b>{nomeItem(it)}</b>
                 {it.obs && <small>{it.obs}</small>}
               </span>
